@@ -1,11 +1,27 @@
-# JARVIS DEVELOPMENT DESK
+# JARVIS DEVELOPMENT DESK · v0.1.0 FOUNDATION UPDATE
 
-**v0.1.0 FOUNDATION UPDATE — 開発中・公開未承認**
+**開発途中版・Pages公開未承認。** 正式採用仕様を実装済みとみなさない。
 
-Intelligence Meets Creation.
+## 起動（Node.js 22、npm）
 
-第1回公式開発会議 Q001–Q018：80ジャンル、基本機能120、詳細仕様2,640、初期実装計画100項目。採用・実装・検証・公開は別管理。
+```sh
+npm install
+npm run dev
+npm test
+npm run build
+npm run preview
+```
 
-React / TypeScript / Vite、IndexedDB、LocalStorage、JSONバックアップを初期構成とする。コードの公開リポジトリへの登録は承認済み。GitHub Pagesの公開は品質検証および開発責任者の別途承認が必要。
+React / TypeScript / Vite。CI は検証のみで公開しない。端末内データの消去に備えJSONバックアップを保存すること。秘密情報を入力しないこと。
 
-この初期コミットはリポジトリ基盤の登録。アプリ本体の登録、ビルド、実ブラウザ検証は別途確認する。
+## 基幹機能
+- 実データゼロから開始するダッシュボード。採用詳細仕様数と原文登録数を分離。
+- プロジェクト登録、編集、複数ジャンル自由入力、検索、分類、アーカイブ、ゴミ箱・復元。
+- IndexedDB のトランザクション保存、別タブ変更時の競合拒否。LocalStorage にテーマのみ保存。
+- JSON バックアップ出力・検証・復元確認（全置換）。
+- 公式仕様の読み取り専用台帳。全18議題の決定要約、採用件数とID枠。Q017・Q018原文のみ転記。
+- Midnight Blue、ダーク・ライト、PCサイドバー／スマホ下部ナビ。
+
+Q003の正式80ジャンル原文未転記。参考7分類と自由入力のみ。Q004およびQ005〜Q016は正式採用数に基づくID枠であり、原文ではない。未転記項目を架空の内容で埋めない。
+
+暗号化・認証・クラウド同期・完全なPWAオフライン対応は未実装。GitHub Pages公開には別途承認が必要。
