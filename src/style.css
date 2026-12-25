@@ -16,3 +16,5 @@
 .document-body{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;line-height:1.65;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px}.release-room details{margin:12px 0}.nav-guide{color:var(--muted);font-size:11px;margin:0 8px 6px}.nav-planned{margin-left:auto;font-size:10px;color:var(--muted)}aside button{min-width:0} .release-room .toolbar{flex-wrap:wrap}
 
 main progress{width:100%;accent-color:var(--accent)}.release-room a{overflow-wrap:anywhere}.release-room .panel .panel{margin-top:12px}.release-room .toolbar{gap:8px}aside button{min-height:44px}@media(max-width:800px){.release-room .council-stats strong{font-size:21px}}
+
+.entry-card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0;overflow-wrap:anywhere}.entry-card h3{margin:0 0 8px}.entry-card p{white-space:pre-wrap}.release-room .entry-card textarea{min-height:70px}.release-room details>summary{padding:9px 0}.release-room .toolbar button{max-width:100%;white-space:normal}.panel,.metric{min-width:0;overflow-wrap:anywhere} @media(max-width:500px){.entry-card{padding:10px}}
