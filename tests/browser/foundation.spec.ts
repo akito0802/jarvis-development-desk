@@ -1,0 +1,147 @@
+import { test, expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+
+async function open(page: Page) {
+  await page.goto('/');
+  await expect(page.getByRole('button', { name: '＋ 新規プロジェクト', exact: true })).toBeEnabled();
+}
+async function create(page: Page, name: string) {
+  await page.getByRole('button', { name: '＋ 新規プロジェクト', exact: true }).click();
+  await page.getByLabel('名称（必須）').fill(name);
+  await page.getByLabel('概要').fill('Automated QA fixture');
+  await page.getByLabel('ジャンル（必須・読点で複数指定）').fill('ゲーム、音楽');
+  await page.getByRole('button', { name: '保存する', exact: true }).click();
+}
+async function confirm(page: Page) {
+  await page.getByRole('dialog').getByRole('button', { name: '確定', exact: true }).click();
+}
+async function settings(page: Page) {
+  await page.locator('aside').getByRole('button', { name: /保存・設定/ }).click();
+  await expect(page.getByRole('heading', { name: '保存・設定', exact: true })).toBeVisible();
+}
+
+test('project create, edit, search, reload persistence, archive, trash and restore', async ({page}) => {
+  await open(page);
+  await expect(page.locator('.metric').filter({ hasText: '登録作品' }).getByText('0', { exact: true })).toBeVisible();
+  await create(page, 'QA Project');
+  await expect(page.getByText('プロジェクトを保存しました', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'QA Project', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '編集', exact: true }).click();
+  await page.getByLabel('名称（必須）').fill('QA Edited');
+  await page.getByRole('button', { name: '保存する', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'QA Edited', exact: true })).toBeVisible();
+  await page.getByLabel('プロジェクト検索').fill('not present');
+  await expect(page.getByText('該当するプロジェクトはありません。')).toBeVisible();
+  await page.getByLabel('プロジェクト検索').fill('');
+  await page.getByLabel('ジャンルで絞り込み').selectOption('音楽');
+  await expect(page.getByRole('heading', { name: 'QA Edited', exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: '＋ 新規プロジェクト', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: '一覧を見る' }).click();
+  await expect(page.getByRole('heading', { name: 'QA Edited', exact: true })).toBeVisible();
+  await page.locator('.project').getByRole('button', { name: 'アーカイブ', exact: true }).click();
+  await confirm(page);
+  await expect(page.getByText('アーカイブしました', { exact: true })).toBeVisible();
+  await page.locator('.tabs').getByRole('button', { name: 'アーカイブ', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'QA Edited', exact: true })).toBeVisible();
+  await page.locator('.project').getByRole('button', { name: '削除', exact: true }).click();
+  await confirm(page);
+  await expect(page.getByText('ゴミ箱へ移動しました', { exact: true })).toBeVisible();
+  await page.locator('.tabs').getByRole('button', { name: 'ゴミ箱', exact: true }).click();
+  await page.locator('.project').getByRole('button', { name: '復元', exact: true }).click();
+  await confirm(page);
+  await expect(page.getByText('復元しました', { exact: true })).toBeVisible();
+  await page.locator('.tabs').getByRole('button', { name: 'アーカイブ', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'QA Edited', exact: true })).toBeVisible();
+});
+
+test('download JSON, reject invalid import, confirm restore and retain data after reload', async ({page}) => {
+  await open(page);
+  await create(page, 'Backup QA');
+  await expect(page.getByText('プロジェクトを保存しました', { exact: true })).toBeVisible();
+  await settings(page);
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'JSONバックアップ出力' }).click();
+  const download = await downloadPromise;
+  const path = await download.path();
+  if (!path) throw new Error('Backup download unavailable');
+  const bytes = await readFile(path);
+  expect(JSON.parse(bytes.toString()).projects[0].name).toBe('Backup QA');
+  const picker = page.getByLabel('JSONファイル選択', { exact: true });
+  await picker.setInputFiles({ name: 'bad.json', mimeType: 'application/json', buffer: Buffer.from('{"schema":2}') });
+  await expect(page.getByRole('alert')).toContainText('取り込み拒否');
+  const empty = Buffer.from(JSON.stringify({schema:1,projects:[],history:[]}));
+  await picker.setInputFiles({ name: 'empty.json', mimeType: 'application/json', buffer: empty });
+  await page.getByRole('button', { name: '復元する', exact: true }).click();
+  await confirm(page);
+  await expect(page.getByText('バックアップを復元しました', { exact: true })).toBeVisible();
+  await expect(page.getByText(/登録 0 件/)).toBeVisible();
+  await picker.setInputFiles({ name: 'saved.json', mimeType: 'application/json', buffer: bytes });
+  await page.getByRole('button', { name: '復元する', exact: true }).click();
+  await confirm(page);
+  await expect(page.getByText(/登録 1 件/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: '＋ 新規プロジェクト', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: '一覧を見る' }).click();
+  await expect(page.getByRole('heading', { name: 'Backup QA', exact: true })).toBeVisible();
+});
+
+test('official ledger preserves adopted counts and indicates untranscribed specifications', async ({page}) => {
+  await open(page);
+  await page.getByRole('button', { name: '仕様台帳を確認' }).click();
+  await expect(page.locator('.spec-row')).toHaveCount(100);
+  await page.getByLabel('議題選択').selectOption('Q017');
+  await expect(page.locator('.spec-row')).toHaveCount(120);
+  await page.getByLabel('議題選択').selectOption('Q016');
+  await expect(page.locator('.spec-row')).toHaveCount(320);
+  await expect(page.locator('.spec-row').first()).toContainText('原文未転記');
+  await page.getByLabel('仕様検索').fill('Q016-320');
+  await expect(page.locator('.spec-row')).toHaveCount(1);
+  await expect(page.locator('.spec-row')).toContainText('実装未評価');
+});
+
+test('mobile navigation, narrow viewport layout, theme and generated icons', async ({page, request}) => {
+  await page.setViewportSize({width:390,height:844});
+  await open(page);
+  await expect(page.locator('nav.bottom')).toBeVisible();
+  await page.locator('nav.bottom').getByRole('button', {name:/プロジェクト/}).click();
+  await expect(page.getByRole('heading', {name:'プロジェクト管理室'})).toBeVisible();
+  await page.getByRole('button', {name:'＋ 新規登録',exact:true}).click();
+  await page.getByLabel('名称（必須）').fill('Mobile QA');
+  await page.getByLabel('ジャンル（必須・読点で複数指定）').fill('Web');
+  await page.getByRole('button', {name:'保存する',exact:true}).click();
+  await expect(page.getByRole('heading',{name:'Mobile QA'})).toBeVisible();
+  await page.getByRole('button',{name:'テーマ切替',exact:true}).click();
+  await expect(page.locator('.app')).toHaveClass('app light');
+  await page.reload();
+  await expect(page.getByRole('button',{name:'＋ 新規プロジェクト',exact:true})).toBeEnabled();
+  await expect(page.locator('.app')).toHaveClass('app light');
+  for (const width of [390,320]) {
+    await page.setViewportSize({width,height:844});
+    const sizes = await page.evaluate(() => ({doc:document.documentElement.scrollWidth, view:innerWidth}));
+    expect(sizes.doc).toBeLessThanOrEqual(sizes.view);
+  }
+  for (const size of [192,512]) {
+    const response=await request.get('/icon-'+size+'.png');
+    expect(response.ok()).toBeTruthy();
+    const png=await response.body();
+    expect(png.readUInt32BE(16)).toBe(size);
+    expect(png.readUInt32BE(20)).toBe(size);
+  }
+});
+
+test('stale second tab cannot overwrite newer committed project data', async ({page,context}) => {
+  await open(page);
+  const other=await context.newPage();
+  await open(other);
+  await create(page,'First writer');
+  await expect(page.getByText('プロジェクトを保存しました',{exact:true})).toBeVisible();
+  await create(other,'Stale writer');
+  await expect(other.getByRole('alert')).toContainText('別のタブでデータが更新されました');
+  await other.reload();
+  await expect(other.getByRole('button',{name:'＋ 新規プロジェクト',exact:true})).toBeEnabled();
+  await other.getByRole('button',{name:'一覧を見る'}).click();
+  await expect(other.getByRole('heading',{name:'First writer',exact:true})).toBeVisible();
+  await expect(other.getByRole('heading',{name:'Stale writer',exact:true})).toHaveCount(0);
+});

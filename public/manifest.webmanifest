@@ -1,1 +1,1 @@
-{"name":"JARVIS DEVELOPMENT DESK","short_name":"JDD","start_url":"./","scope":"./","display":"standalone","background_color":"#101B2C","theme_color":"#101B2C","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml"}]}
+{"name":"JARVIS DEVELOPMENT DESK","short_name":"JDD","start_url":"./","scope":"./","display":"standalone","background_color":"#101B2C","theme_color":"#101B2C","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"},{"src":"icon.svg","sizes":"any","type":"image/svg+xml"}]}
