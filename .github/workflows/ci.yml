@@ -14,6 +14,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-audit --no-fund
+      - name: Export generated dependency lockfile for review
+        run: node -e "const s=JSON.stringify(require('./package-lock.json')); for(let i=0;i<s.length;i+=2000) console.log('JDD_LOCK:'+s.slice(i,i+2000))"
       - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps chromium webkit

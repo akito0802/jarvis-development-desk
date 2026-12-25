@@ -191,3 +191,18 @@ test('meeting original registration and restore protection',async ({page})=>{
  await page.getByRole('button',{name:'直前の復元前データを確認'}).click();await expect(page.getByRole('heading',{name:'復元プレビュー'})).toBeVisible();
  await page.locator('aside').getByRole('button',{name:/公式仕様/}).click();await page.getByLabel('議題選択').selectOption('Q004');await expect(page.locator('.spec-row').last()).toContainText('QA original 119');
 });
+
+test('official meeting creation, vote, adoption, revision, export and reload',async ({page})=>{
+ await open(page);await create(page,'Council QA');await expect(page.getByRole('heading',{name:'Council QA',exact:true})).toBeVisible();
+ await page.locator('aside').getByRole('button',{name:/公式設定会議/}).click();
+ await page.getByLabel('会議名',{exact:true}).fill('QA Council');await page.getByLabel('対象プロジェクト').selectOption({label:'Council QA'});
+ await page.getByRole('button',{name:'会議を作成',exact:true}).click();await expect(page.getByText('会議を作成しました',{exact:true})).toBeVisible();
+ await page.getByLabel('会議を選択').selectOption({label:'QA Council / Council QA'});
+ await page.getByLabel('議題名',{exact:true}).fill('QA Topic');await page.getByLabel('選択肢 1 名称').fill('Alpha');await page.getByLabel('選択肢 2 名称').fill('Beta');await page.getByRole('button',{name:'議題を保存'}).click();
+ await page.getByRole('radio',{name:/Alpha/}).check();await page.getByRole('button',{name:'投票を保存',exact:true}).click();
+ await expect(page.getByText('投票を保存しました',{exact:true})).toBeVisible();page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'正式採用する'}).click();
+ await expect(page.getByRole('heading',{name:'正式採用 第1版'})).toBeVisible();await page.getByText('再審議を開始',{exact:true}).click();await page.getByLabel('再審議理由（必須）').fill('QA reason');page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'再審議する'}).click();
+ await page.getByRole('radio',{name:/Beta/}).check();await page.getByRole('button',{name:'投票を保存',exact:true}).click();await expect(page.getByText('投票を保存しました',{exact:true})).toBeVisible();page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'正式採用する'}).click();await expect(page.getByRole('heading',{name:'正式採用 第2版'})).toBeVisible();
+ const downloadPromise=page.waitForEvent('download');await page.getByRole('button',{name:'公式仕様書（Markdown）を出力'}).click();const dl=await downloadPromise;const path=await dl.path();expect(path).toBeTruthy();const txt=await readFile(path!,'utf8');expect(txt).toContain('正式採用 第2版');expect(txt).toContain('QA reason');
+ await page.reload();await open(page);await page.locator('aside').getByRole('button',{name:/公式設定会議/}).click();await page.getByLabel('会議を選択').selectOption({label:'QA Council / Council QA'});await expect(page.getByRole('heading',{name:'正式採用 第2版'})).toBeVisible();
+});
