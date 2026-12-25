@@ -27,3 +27,5 @@
 
 ## 第3弾
 前回CI #5 (51787998424) は単体11・Chromium9・WebKit9合格、ビルド成功。今回公式設定会議室、採用・再審議履歴、プロジェクト紐付け、Markdown出力、ダッシュボード会議集計、会議保存と復元保護、追加回帰テストを実装。未回収1320件は推測登録なし。lockfileはCI生成・照合の対象。最新結果はActions参照。公開なし。
+
+CI #6（67045fca80a9e6b3b9ea11fd373e93e28558d59e）単体13/13、Chromium10/10、WebKit10/10、本番ビルド合格。生成lockfile（v3、root含む92エントリ）を取得しpackage.jsonの直接依存と照合、取得元・integrityを確認。npm ciに変更。変更後のCI結果は別途Actions参照。公開保留。
