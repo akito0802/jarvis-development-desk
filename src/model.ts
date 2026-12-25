@@ -4,13 +4,15 @@ import {validateReleases} from './release.ts';
 import type {Release} from './release.ts';
 import {validateGovernance,mergeGovernance} from './governance.ts';
 import type {Governance} from './governance.ts';
+import {validateOperations,mergeOperations} from './operations.ts';
+import type {Operations} from './operations.ts';
 export const VERSION='0.1.0';
 export const STATUSES=['企画','設計','開発中','検証中','公開済み','保守','休止','完了'] as const;
 export const PRIORITIES=['S','A','B','C','D'] as const;
 export const GENRE_GROUPS=['ゲーム','Web・ソフトウェア','学術・データベース','デザイン・映像・3D','音楽・音響','AI・シミュレーション','その他'];
 export type Project={id:string;name:string;description:string;genres:string[];priority:string;status:string;url:string;createdAt:string;updatedAt:string;archived:boolean;deleted:boolean};
 export type EventLog={id:string;at:string;action:string;target:string};
-export type Data={schema:1;projects:Project[];history:EventLog[];genreOriginals?:string[];meetingOriginals?:Record<string,string[]>;meetings?:Meeting[];templates?:SavedTemplate[];releases?:Release[];governance?:Governance};
+export type Data={schema:1;projects:Project[];history:EventLog[];genreOriginals?:string[];meetingOriginals?:Record<string,string[]>;meetings?:Meeting[];templates?:SavedTemplate[];releases?:Release[];governance?:Governance;operations?:Operations};
 export const blank=():Data=>({schema:1,projects:[],history:[]});
 export const uid=()=>globalThis.crypto.randomUUID();
 export function safeURL(v:string){if(!v)return true;try{const u=new URL(v);return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password;}catch{return false;}}
@@ -37,7 +39,8 @@ export function validateData(input:unknown):Data{
  const templates=d.templates===undefined?undefined:validateTemplates(d.templates);
  const releases=d.releases===undefined?undefined:validateReleases(d.releases,{projects,meetings});
  const governance=d.governance===undefined?undefined:validateGovernance(d.governance,{projects,releases});
- return {schema:1,projects,history,...(genreOriginals?{genreOriginals}:{}),...(meetingOriginals?{meetingOriginals}:{}),...(meetings?{meetings}:{}),...(templates?{templates}:{}),...(releases?{releases}:{}),...(governance?{governance}:{})};
+ const operations=d.operations===undefined?undefined:validateOperations(d.operations,{projects});
+ return {schema:1,projects,history,...(genreOriginals?{genreOriginals}:{}),...(meetingOriginals?{meetingOriginals}:{}),...(meetings?{meetings}:{}),...(templates?{templates}:{}),...(releases?{releases}:{}),...(governance?{governance}:{}),...(operations?{operations}:{})};
 }
 export function record(d:Data,action:string,target:string):Data{return {...d,history:[{id:uid(),at:new Date().toISOString(),action,target},...d.history].slice(0,10000)};}
 export function putProject(d:Data,p:Project):Data{const valid=cleanProject(p);const found=d.projects.some(x=>x.id===valid.id);return record({...d,projects:found?d.projects.map(x=>x.id===valid.id?valid:x):[...d.projects,valid]},found?'プロジェクト更新':'プロジェクト登録',valid.name);}
@@ -109,7 +112,8 @@ export function prepareRestore(current:Data,incoming:Data):Data{
  const releases=[...(next.releases??[])];for(const r of current.releases??[]){const other=releases.find(x=>x.id===r.id);if(other&&JSON.stringify(other)!==JSON.stringify(r))throw Error('バージョン・品質記録の競合');if(!other)releases.push(r)}
  if(releases.length)validateReleases(releases,{projects:next.projects,meetings});
  const governance=mergeGovernance(current.governance,next.governance,{projects:next.projects,releases});
- return record({...next,...(genre?{genreOriginals:genre}:{}),...(Object.keys(originals).length?{meetingOriginals:originals}:{}),...(meetings.length?{meetings}:{}),...(templates.length?{templates}:{}),...(releases.length?{releases}:{}),...(governance?{governance}:{})},'バックアップ復元','全体');
+ const operations=mergeOperations(current.operations,next.operations,{projects:next.projects});
+ return record({...next,...(genre?{genreOriginals:genre}:{}),...(Object.keys(originals).length?{meetingOriginals:originals}:{}),...(meetings.length?{meetings}:{}),...(templates.length?{templates}:{}),...(releases.length?{releases}:{}),...(governance?{governance}:{}),...(operations?{operations}:{})},'バックアップ復元','全体');
 }
 export async function loadRecovery():Promise<Data|null>{
  const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction('state','readonly');const req=tx.objectStore('state').get('before-restore');req.onsuccess=()=>{try{resolve(req.result===undefined?null:validateData(req.result));}catch(e){reject(e);}};req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close();tx.onabort=()=>{db.close();reject(tx.error);};});
