@@ -38,7 +38,7 @@ export function mergeSpecialty(a:Specialty|undefined,b:Specialty|undefined,d:Pic
 
 export function validateAssetFile(raw:unknown):AssetFile{
  const x=obj(raw),name=str(x.name,200),mime=str(x.mime,100,false)||'application/octet-stream',base64=str(x.base64,2800000,false);
- if(/[\\/\x00-\x1f]/.test(name)||!/^[A-Za-z0-9][A-Za-z0-9.+-]*\/[A-Za-z0-9][A-Za-z0-9.+-]*$/.test(mime)||! /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(base64))throw Error('素材ファイル形式不正');
+ if(/[\\/\x00-\x1f]/.test(name)||!/^[A-Za-z0-9][A-Za-z0-9.+-]*\/[A-Za-z0-9][A-Za-z0-9.+-]*$/.test(mime)||(base64.length%4!==0||/[^A-Za-z0-9+/=]/.test(base64)||/=[^=]/.test(base64)||/===/.test(base64)))throw Error('素材ファイル形式不正');
  const size=base64.length/4*3-(base64.endsWith('==')?2:base64.endsWith('=')?1:0);
  if(size!==x.size||size>2*1024*1024)throw Error('素材ファイルは2MiBまで');return {name,mime,base64,size};
 }
