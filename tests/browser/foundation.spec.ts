@@ -95,7 +95,10 @@ test('official ledger preserves adopted counts and indicates untranscribed speci
   await expect(page.locator('.spec-row')).toHaveCount(120);
   await page.getByLabel('議題選択').selectOption('Q016');
   await expect(page.locator('.spec-row')).toHaveCount(320);
+  await expect(page.locator('.spec-row').first()).toContainText('統一されたJARVISデザインコンセプト');
+  await page.getByLabel('議題選択').selectOption('Q011');
   await expect(page.locator('.spec-row').first()).toContainText('原文未転記');
+  await page.getByLabel('議題選択').selectOption('Q016');
   await page.getByLabel('仕様検索').fill('Q016-320');
   await expect(page.locator('.spec-row')).toHaveCount(1);
   await expect(page.locator('.spec-row')).toContainText('実装未評価');
@@ -144,4 +147,35 @@ test('stale second tab cannot overwrite newer committed project data', async ({p
   await other.getByRole('button',{name:'一覧を見る'}).click();
   await expect(other.getByRole('heading',{name:'First writer',exact:true})).toBeVisible();
   await expect(other.getByRole('heading',{name:'Stale writer',exact:true})).toHaveCount(0);
+});
+
+test('existing repository preview, selected import, duplicate detection and reload',async ({page})=>{
+ await open(page);await page.getByRole('button',{name:'一覧を見る'}).click();
+ await page.getByText('既存プロジェクトの一括登録',{exact:true}).click();
+ await page.getByLabel('リポジトリURL一覧').fill('Existing QA\thttps://github.com/example/repo\nhttps://github.com/EXAMPLE/REPO.git\nhttps://evil.example/repo');
+ await page.getByRole('button',{name:'登録候補を確認'}).click();
+ await expect(page.getByText('1件選択 / 3件（無効・重複 2件）')).toBeVisible();
+ await page.getByLabel('登録ジャンル（必須・読点区切り）').fill('ゲーム');
+ await page.getByLabel('登録開発状態').selectOption('開発中');
+ page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'選択した候補を登録'}).click();
+ await expect(page.getByRole('heading',{name:'Existing QA'})).toBeVisible();
+ await page.reload();await page.getByRole('button',{name:'一覧を見る'}).click();await expect(page.getByRole('heading',{name:'Existing QA'})).toBeVisible();
+});
+test('genre original registration with user confirmation and read-only persistence',async ({page})=>{
+ await open(page);await page.getByRole('button',{name:'仕様台帳を確認'}).click();
+ await page.getByLabel('議題選択').selectOption('Q003');
+ await page.getByText('Q003の正式採用原文を登録（0/80）',{exact:true}).click();
+ const text=Array.from({length:80},(_,i)=>String(i+1).padStart(3,'0')+'：QA genre '+i).join('\n');
+ await page.getByLabel('番号付き80ジャンル原文').fill(text);
+ await page.getByRole('button',{name:'原文形式を確認'}).click();
+ page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'正式原文として登録'}).click();
+ await expect(page.getByText('ユーザー確認済み：80/80件。上書き不可。JSONバックアップに含まれます。')).toBeVisible();
+ await page.reload();await open(page);await page.getByRole('button',{name:'仕様台帳を確認'}).click();await page.getByLabel('議題選択').selectOption('Q003');
+ await expect(page.locator('.spec-row').last()).toContainText('QA genre 79');
+});
+test('keyboard skip link and native dialog escape restores focus without deletion',async ({page})=>{
+ await open(page);await page.keyboard.press('Tab');await expect(page.getByRole('link',{name:'メインコンテンツへ移動'})).toBeFocused();
+ await create(page,'Keyboard QA');await expect(page.getByRole('heading',{name:'Keyboard QA'})).toBeVisible();
+ const del=page.locator('.project').getByRole('button',{name:'削除',exact:true});await del.click();await expect(page.getByRole('dialog')).toBeVisible();
+ await page.keyboard.press('Escape');await expect(page.getByRole('dialog')).toHaveCount(0);await expect(del).toBeFocused();await expect(page.getByRole('heading',{name:'Keyboard QA'})).toBeVisible();
 });

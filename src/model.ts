@@ -4,7 +4,7 @@ export const PRIORITIES=['S','A','B','C','D'] as const;
 export const GENRE_GROUPS=['ゲーム','Web・ソフトウェア','学術・データベース','デザイン・映像・3D','音楽・音響','AI・シミュレーション','その他'];
 export type Project={id:string;name:string;description:string;genres:string[];priority:string;status:string;url:string;createdAt:string;updatedAt:string;archived:boolean;deleted:boolean};
 export type EventLog={id:string;at:string;action:string;target:string};
-export type Data={schema:1;projects:Project[];history:EventLog[]};
+export type Data={schema:1;projects:Project[];history:EventLog[];genreOriginals?:string[]};
 export const blank=():Data=>({schema:1,projects:[],history:[]});
 export const uid=()=>globalThis.crypto.randomUUID();
 export function safeURL(v:string){if(!v)return true;try{const u=new URL(v);return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password;}catch{return false;}}
@@ -25,7 +25,8 @@ export function validateData(input:unknown):Data{
  if(d.schema!==1||!Array.isArray(d.projects)||!Array.isArray(d.history)||d.projects.length>20000||d.history.length>100000)throw Error('対応外の形式・容量');
  const projects=d.projects.map(cleanProject);if(new Set(projects.map(p=>p.id)).size!==projects.length)throw Error('プロジェクトID重複');
  const history=d.history.map((raw:unknown)=>{if(!raw||typeof raw!=='object')throw Error('履歴が不正');const r=raw as Record<string,unknown>;for(const k of ['id','at','action','target'])if(typeof r[k]!=='string'||(r[k] as string).length>500)throw Error('履歴が不正');if(!Number.isFinite(Date.parse(r.at as string)))throw Error('履歴日時が不正');return {id:r.id as string,at:r.at as string,action:r.action as string,target:r.target as string};});
- return {schema:1,projects,history};
+ const genreOriginals=d.genreOriginals===undefined?undefined:validateGenreOriginals(d.genreOriginals);
+ return {schema:1,projects,history,...(genreOriginals?{genreOriginals}:{})};
 }
 export function record(d:Data,action:string,target:string):Data{return {...d,history:[{id:uid(),at:new Date().toISOString(),action,target},...d.history].slice(0,10000)};}
 export function putProject(d:Data,p:Project):Data{const valid=cleanProject(p);const found=d.projects.some(x=>x.id===valid.id);return record({...d,projects:found?d.projects.map(x=>x.id===valid.id?valid:x):[...d.projects,valid]},found?'プロジェクト更新':'プロジェクト登録',valid.name);}
@@ -34,3 +35,36 @@ export function filterProjects(d:Data,query:string,genre:string,view:string){con
 export function openDB():Promise<IDBDatabase>{return new Promise((resolve,reject)=>{const r=indexedDB.open('jdd-foundation-v1',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('state'))r.result.createObjectStore('state');};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error('他のタブを閉じてください'));});}
 export async function load():Promise<Data>{const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction('state','readonly');const req=tx.objectStore('state').get('main');req.onsuccess=()=>{try{resolve(req.result===undefined?blank():validateData(req.result));}catch(e){reject(e);}};req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close();tx.onabort=()=>{db.close();reject(tx.error);};});}
 export async function save(d:Data,expected?:Data):Promise<void>{const valid=validateData(d);const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction('state','readwrite');const store=tx.objectStore('state');const req=store.get('main');let conflict=false;req.onsuccess=()=>{if(expected&&JSON.stringify(req.result??blank())!==JSON.stringify(expected)){conflict=true;tx.abort();return;}store.put(valid,'main');};tx.oncomplete=()=>{db.close();resolve();};tx.onabort=()=>{db.close();reject(conflict?Error('別のタブでデータが更新されました。再読み込みしてください。'):tx.error??Error('保存失敗'));};tx.onerror=()=>{};});}
+
+export function validateGenreOriginals(input:unknown):string[]{
+ if(!Array.isArray(input)||input.length!==80||input.some(x=>typeof x!=='string'||!x.trim()||x.trim().length>80||/[\r\n]/.test(x)))throw Error('001〜080のジャンル名が必要です');
+ const names=input.map(x=>x.trim());
+ if(new Set(names.map(x=>x.normalize('NFKC').toLowerCase())).size!==80)throw Error('ジャンル名称の重複があります');
+ return names;
+}
+export function parseGenreOriginals(text:string):string[]{
+ const lines=text.trim().split(/\r?\n/).filter(x=>x.trim());
+ if(lines.length!==80)throw Error('1行1項目で80行必要です');
+ return validateGenreOriginals(lines.map((line,i)=>{const match=line.trim().match(/^(\d{3})[：:]\s*(.+)$/);if(!match||Number(match[1])!==i+1)throw Error('番号が不正：'+(i+1));return match[2];}));
+}
+export function addGenreOriginals(data:Data,names:string[]):Data{
+ if(data.genreOriginals)throw Error('登録済み原文は上書きできません');
+ return record({...data,genreOriginals:validateGenreOriginals(names)},'ジャンル原文登録','Q003（ユーザー確認）');
+}
+export type RepoCandidate={line:number;name:string;url:string;issue:string};
+export function repoKey(raw:string):string|null{
+ try{const u=new URL(raw);if(u.protocol!=='https:'||u.hostname!=='github.com'||u.port||u.username||u.password||u.search||u.hash)return null;const m=u.pathname.match(/^\/([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+)\/?$/);if(!m)return null;const name=m[2].replace(/\.git$/i,'');if(!name||name==='.'||name==='..')return null;return 'https://github.com/'+m[1].toLowerCase()+'/'+name.toLowerCase();}catch{return null;}
+}
+export function previewRepos(data:Data,input:string):RepoCandidate[]{
+ if(input.length>100000)throw Error('入力が長すぎます');
+ const lines=input.split(/\r?\n/).map((line,i)=>({line:line.trim(),i:i+1})).filter(x=>x.line);
+ if(!lines.length||lines.length>200)throw Error('1〜200件を指定してください');
+ const seen=new Set(data.projects.map(p=>repoKey(p.url)).filter(Boolean));
+ return lines.map(({line,i})=>{const parts=line.split('\t');const raw=parts.at(-1)!.trim();const key=repoKey(raw);if(!key||parts.length>2)return {line:i,name:'',url:'',issue:'GitHubリポジトリURLの形式が不正'};const name=parts.length===2?parts[0].trim():key.split('/').at(-1)!;const issue=!name||name.length>120?'名称が不正':seen.has(key)?'登録済み・入力内重複（ゴミ箱含む）':'';if(!issue)seen.add(key);return {line:i,name,url:key,issue};});
+}
+export function importRepos(data:Data,rows:RepoCandidate[],genres:string[],priority:string,status:string):Data{
+ if(!rows.length||rows.length>200||data.projects.length+rows.length>20000)throw Error('登録件数が範囲外');
+ const seen=new Set(data.projects.map(p=>repoKey(p.url)).filter(Boolean));let next=data;const now=new Date().toISOString();
+ for(const row of rows){const key=repoKey(row.url);if(row.issue||!key||seen.has(key))throw Error('重複・無効な候補があります');seen.add(key);next=putProject(next,cleanProject({id:uid(),name:row.name,description:'',genres,priority,status,url:key,createdAt:now,updatedAt:now,archived:false,deleted:false}));}
+ return next;
+}

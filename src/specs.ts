@@ -1,3 +1,8 @@
+import q012 from './originals/q012.ts';
+import q013 from './originals/q013.ts';
+import q014 from './originals/q014.ts';
+import q015 from './originals/q015.ts';
+import q016 from './originals/q016.ts';
 export const meetings=[
  ['Q001','正式名称',0,'JARVIS DEVELOPMENT DESK（JDD）'],['Q002','開発理念',10,'開発司令室型'],['Q003','対応ジャンル',80,'完全自由登録型'],['Q004','基本機能',120,'段階的拡張型'],['Q005','プロジェクト管理',100,'全採用'],['Q006','公式設定会議',120,'全採用'],['Q007','仕様書・設計資料管理',140,'全採用'],['Q008','バージョン・進捗管理',160,'全採用'],['Q009','品質保証・テスト管理',180,'全採用'],['Q010','GitHub・外部サービス連携',200,'全採用'],['Q011','AI開発チーム管理',220,'総合AI開発組織型・段階的拡張'],['Q012','ジャンル別専門管理',240,'完全自由拡張型'],['Q013','開発分析・報告',260,'全採用'],['Q014','総合制作環境連携',280,'分散統合型'],['Q015','データ保存・セキュリティ',300,'ハイブリッド型・段階的拡張'],['Q016','UI・画面デザイン',320,'JARVIS司令室型・ダーク・端末別最適化'],['Q017','ロゴ・ブランド',120,'コア・リアクター／Midnight Blue'],['Q018','初期実装計画',100,'高品質・段階的拡張型／品質検証・公開承認後にGitHub Pages反映']
 ] as const;
@@ -26,4 +31,7 @@ export const brandGroups=[
 'SVG原版の管理|PNG出力版の管理|サイズ別アイコン出力|編集可能な制作元データ管理|ブランド素材の命名規格|素材固有ID管理|制作元・権利情報の記録|ブランド素材のバックアップ|ブランド素材の改訂履歴|正式版と制作途中版の分離',
 'ロゴの視認性検証|背景色別表示確認|スマートフォン表示確認|PC表示確認|アイコンサイズ別確認|ブランド一貫性の検証|アクセシビリティ検証|正式ロゴ変更時の影響確認|開発責任者による最終承認|ブランドデザインの継続改善'];
 export type Spec={id:string;name:string|null;source:'原文登録済み'|'未転記';adopted:true;implementation:'未評価'};
-export const specs:Spec[]=meetings.filter(m=>Number(m[0].slice(1))>=2).flatMap(([q,_n,count])=>Array.from({length:count},(_,i)=>{const names=q==='Q017'?brandGroups.flatMap(s=>s.split('|')):q==='Q018'?planGroups.flatMap(g=>g[1].split('|')):[];return {id:`${q}-${String(i+1).padStart(3,'0')}`,name:names[i]??null,source:names[i]?'原文登録済み':'未転記',adopted:true,implementation:'未評価'};}));
+const originals:Record<string,string[]>={Q012:q012,Q013:q013,Q014:q014,Q015:q015,Q016:q016};
+export const specs:Spec[]=meetings.filter(m=>Number(m[0].slice(1))>=2).flatMap(([q,_n,count])=>Array.from({length:count},(_,i)=>{const names=q==='Q017'?brandGroups.flatMap(s=>s.split('|')):q==='Q018'?planGroups.flatMap(g=>g[1].split('|')):(originals[q]??[]);return {id:`${q}-${String(i+1).padStart(3,'0')}`,name:names[i]??null,source:names[i]?'原文登録済み':'未転記',adopted:true,implementation:'未評価'};}));
+
+export const detailedOriginalCount=specs.filter(s=>s.id>='Q005'&&s.id<'Q018'&&s.name!==null).length;
