@@ -18,3 +18,5 @@
 main progress{width:100%;accent-color:var(--accent)}.release-room a{overflow-wrap:anywhere}.release-room .panel .panel{margin-top:12px}.release-room .toolbar{gap:8px}aside button{min-height:44px}@media(max-width:800px){.release-room .council-stats strong{font-size:21px}}
 
 .entry-card{border:1px solid var(--line);border-radius:10px;padding:14px;margin:12px 0;overflow-wrap:anywhere}.entry-card h3{margin:0 0 8px}.entry-card p{white-space:pre-wrap}.release-room .entry-card textarea{min-height:70px}.release-room details>summary{padding:9px 0}.release-room .toolbar button{max-width:100%;white-space:normal}.panel,.metric{min-width:0;overflow-wrap:anywhere} @media(max-width:500px){.entry-card{padding:10px}}
+
+main h1{overflow-wrap:anywhere} main .panel h3{overflow-wrap:anywhere} main .panel input:not([type=checkbox]):not([type=radio]),main .panel textarea{max-width:100%} aside{overflow-y:auto} main .spec-row{overflow-wrap:anywhere} @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}

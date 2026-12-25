@@ -2,7 +2,8 @@ import type {Data} from './model.ts';
 export type Field={id:string;name:string;type:'text'|'number'|'date';required:boolean};
 export type Module={id:string;projectId:string;name:string;kind:'game'|'academic'|'custom';fields:Field[]};
 export type Entry={id:string;moduleId:string;title:string;values:Record<string,string>;createdAt:string;updatedAt:string};
-export type Asset={id:string;projectId:string;name:string;kind:'image'|'audio'|'model'|'video'|'code'|'document'|'other';url:string;source:string;rights:string;createdAt:string};
+export type AssetFile={name:string;mime:string;base64:string;size:number};
+export type Asset={id:string;projectId:string;name:string;kind:'image'|'audio'|'model'|'video'|'code'|'document'|'other';url:string;source:string;rights:string;createdAt:string;file?:AssetFile};
 export type AssetUse={id:string;assetId:string;projectId:string;purpose:string};
 export type Specialty={modules:Module[];entries:Entry[];assets:Asset[];uses:AssetUse[]};
 const uid=()=>crypto.randomUUID(),now=()=>new Date().toISOString();
@@ -21,8 +22,8 @@ export function validateSpecialty(raw:unknown,d:Pick<Data,'projects'>):Specialty
  unique(modules.map(m=>m.id));unique(modules.map(m=>m.projectId+'|'+m.name.normalize('NFKC').toLowerCase()));
  const entries=arr(x.entries,10000).map(v=>{const o=obj(v),moduleId=str(o.moduleId,100),m=modules.find(m=>m.id===moduleId);if(!m)throw Error('モジュール参照が不正');const rawValues=obj(o.values);if(Object.keys(rawValues).some(k=>!m.fields.some(f=>f.id===k)))throw Error('未定義項目');const values=Object.fromEntries(m.fields.map(f=>{const s=str(rawValues[f.id]??'',4000,f.required);if(s&&f.type==='number'&&(!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s)||!Number.isFinite(Number(s))))throw Error(f.name+'：数値が不正');if(s&&f.type==='date'&&(!/^\d{4}-\d{2}-\d{2}$/.test(s)||!Number.isFinite(Date.parse(s))||new Date(s).toISOString().slice(0,10)!==s))throw Error(f.name+'：日付が不正');return [f.id,s]}));return {id:str(o.id,100),moduleId,title:str(o.title,200),values,createdAt:at(o.createdAt),updatedAt:at(o.updatedAt)}});
  unique(entries.map(e=>e.id));
- const assets=arr(x.assets,10000).map(v=>{const o=obj(v);return {id:str(o.id,100),projectId:project(o.projectId),name:str(o.name,200),kind:one(o.kind,assetKinds),url:safeLink(o.url),source:str(o.source,2000),rights:str(o.rights,2000),createdAt:at(o.createdAt)}});
- unique(assets.map(a=>a.id));const uses=arr(x.uses,20000).map(v=>{const o=obj(v),assetId=str(o.assetId,100);if(!assets.some(a=>a.id===assetId))throw Error('素材参照が不正');return {id:str(o.id,100),assetId,projectId:project(o.projectId),purpose:str(o.purpose,1000)}});unique(uses.map(u=>u.id));return {modules,entries,assets,uses};
+ const assets=arr(x.assets,10000).map(v=>{const o=obj(v);return {id:str(o.id,100),projectId:project(o.projectId),name:str(o.name,200),kind:one(o.kind,assetKinds),url:safeLink(o.url),source:str(o.source,2000),rights:str(o.rights,2000),createdAt:at(o.createdAt),...(o.file===undefined?{}:{file:validateAssetFile(o.file)})}});
+ if(assets.reduce((sum,a)=>sum+(a.file?.size??0),0)>8*1024*1024)throw Error('素材ファイル合計8MiBを超過');unique(assets.map(a=>a.id));const uses=arr(x.uses,20000).map(v=>{const o=obj(v),assetId=str(o.assetId,100);if(!assets.some(a=>a.id===assetId))throw Error('素材参照が不正');return {id:str(o.id,100),assetId,projectId:project(o.projectId),purpose:str(o.purpose,1000)}});unique(uses.map(u=>u.id));return {modules,entries,assets,uses};
 }
 function set(d:Data,s:Specialty):Data{return {...d,specialty:validateSpecialty(s,d)}}
 function active(d:Data,p:string){if(!d.projects.some(x=>x.id===p&&!x.deleted&&!x.archived))throw Error('有効な作品を選択してください')}
@@ -34,3 +35,12 @@ export function saveEntry(d:Data,moduleId:string,title:string,values:Record<stri
 export function addAsset(d:Data,projectId:string,name:string,kind:Asset['kind'],url:string,source:string,rights:string){active(d,projectId);const s=d.specialty??emptySpecialty();return set(d,{...s,assets:[...s.assets,{id:uid(),projectId,name,kind,url,source,rights,createdAt:now()}]})}
 export function addAssetUse(d:Data,assetId:string,projectId:string,purpose:string){active(d,projectId);const s=d.specialty??emptySpecialty();return set(d,{...s,uses:[...s.uses,{id:uid(),assetId,projectId,purpose}]})}
 export function mergeSpecialty(a:Specialty|undefined,b:Specialty|undefined,d:Pick<Data,'projects'>){if(!a&&!b)return undefined;const x=a??emptySpecialty(),y=b??emptySpecialty();function merge<T extends{id:string}>(a:T[],b:T[]){const out=[...b];for(const v of a){const old=out.find(o=>o.id===v.id);if(old&&JSON.stringify(old)!==JSON.stringify(v))throw Error('専門・素材データの競合');if(!old)out.push(v)}return out}return validateSpecialty({modules:merge(x.modules,y.modules),entries:merge(x.entries,y.entries),assets:merge(x.assets,y.assets),uses:merge(x.uses,y.uses)},d)}
+
+export function validateAssetFile(raw:unknown):AssetFile{
+ const x=obj(raw),name=str(x.name,200),mime=str(x.mime,100,false)||'application/octet-stream',base64=str(x.base64,2800000,false);
+ if(/[\\/\x00-\x1f]/.test(name)||!/^[A-Za-z0-9][A-Za-z0-9.+-]*\/[A-Za-z0-9][A-Za-z0-9.+-]*$/.test(mime)||! /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(base64))throw Error('素材ファイル形式不正');
+ const size=base64.length/4*3-(base64.endsWith('==')?2:base64.endsWith('=')?1:0);
+ if(size!==x.size||size>2*1024*1024)throw Error('素材ファイルは2MiBまで');return {name,mime,base64,size};
+}
+export function attachAssetFile(d:Data,assetId:string,file:AssetFile){const s=d.specialty??emptySpecialty();const asset=s.assets.find(a=>a.id===assetId);if(!asset)throw Error('素材なし');active(d,asset.projectId);if(asset.file)throw Error('登録済みファイルは上書きできません');return set(d,{...s,assets:s.assets.map(a=>a.id===assetId?{...a,file}:a)})}
+export async function readAssetFile(file:File):Promise<AssetFile>{if(file.size>2*1024*1024)throw Error('素材ファイルは2MiBまで');const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));return validateAssetFile({name:file.name,mime:file.type||'application/octet-stream',base64:btoa(binary),size:file.size})}
