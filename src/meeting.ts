@@ -3,7 +3,9 @@ export type Option={id:string;title:string;detail:string};
 export type Decision={id:string;at:string;selected:string[];reason:string;revisionReason:string;snapshot?:{title:string;mode:Topic['mode'];options:Option[]}};
 export type Topic={id:string;title:string;mode:'single'|'multiple';options:Option[];vote:string[];decisions:Decision[];revisionReason:string;parentId?:string;edits?:TopicEdit[];tasks?:ImplementationTask[]};
 export type TopicEdit={at:string;reason:string;title:string;options:Option[]};
-export type ImplementationTask={id:string;decisionId:string;title:string;status:'planned'|'active'|'reported'};
+export type ImplementationTask={id:string;decisionId:string;title:string;status:'planned'|'active'|'reported';priority?:'S'|'A'|'B'|'C'|'D';version?:string;dependsOn?:string[];evidence?:TaskEvidence[]};
+export type TaskEvidence={id:string;at:string;kind:'implementation'|'test';url:string;note:string;result:'unverified'|'pass'|'fail'};
+export type SavedTemplate={id:string;name:string;json:string};
 export type Meeting={id:string;title:string;projectId:string;createdAt:string;topics:Topic[]};
 const id=()=>crypto.randomUUID();
 function obj(v:unknown):Record<string,unknown>{if(!v||typeof v!=='object'||Array.isArray(v))throw Error('会議データ形式が不正');return v as Record<string,unknown>}
@@ -19,9 +21,9 @@ export function validateMeetings(input:unknown,projectIds:string[]):Meeting[]{
  const options=readOptions(y.options);
  const decisions=arr(y.decisions,100).map((d,i)=>{const z=obj(d);const s=z.snapshot===undefined?undefined:obj(z.snapshot);if(s&&s.mode!=='single'&&s.mode!=='multiple')throw Error('保存版の方式が不正');const snapshot=s?{title:str(s.title,200),mode:s.mode as Topic['mode'],options:readOptions(s.options)}:undefined;return {id:str(z.id,100),at:date(z.at),selected:selected(z.selected,snapshot?.options??options,snapshot?.mode??mode,true),reason:str(z.reason,2000,false),revisionReason:str(z.revisionReason,1000,i>0),...(snapshot?{snapshot}:{})}});unique(decisions.map(d=>d.id));
  const revisionReason=str(y.revisionReason,1000,false);if(!decisions.length&&revisionReason)throw Error('再審議履歴が不正');
- const parentId=y.parentId===undefined?undefined:str(y.parentId,100);const edits=y.edits===undefined?undefined:arr(y.edits,100).map(e=>{const z=obj(e);return {at:date(z.at),reason:str(z.reason,1000),title:str(z.title,200),options:readOptions(z.options)}});const tasks=y.tasks===undefined?undefined:arr(y.tasks,200).map(e=>{const z=obj(e);const decisionId=str(z.decisionId,100);if(!decisions.some(d=>d.id===decisionId)||!['planned','active','reported'].includes(String(z.status)))throw Error('実装タスクの参照または状態が不正');return {id:str(z.id,100),decisionId,title:str(z.title,200),status:z.status as ImplementationTask['status']}});if(tasks)unique(tasks.map(t=>t.id));return {id:str(y.id,100),title:str(y.title,200),mode,options,vote:selected(y.vote,options,mode),decisions,revisionReason,...(parentId?{parentId}:{}),...(edits?{edits}:{}),...(tasks?{tasks}:{})} as Topic});
+ const parentId=y.parentId===undefined?undefined:str(y.parentId,100);const edits=y.edits===undefined?undefined:arr(y.edits,100).map(e=>{const z=obj(e);return {at:date(z.at),reason:str(z.reason,1000),title:str(z.title,200),options:readOptions(z.options)}});const tasks=y.tasks===undefined?undefined:arr(y.tasks,200).map(e=>{const z=obj(e);const decisionId=str(z.decisionId,100);if(!decisions.some(d=>d.id===decisionId)||!['planned','active','reported'].includes(String(z.status)))throw Error('実装タスクの参照または状態が不正');return {id:str(z.id,100),decisionId,title:str(z.title,200),status:z.status as ImplementationTask['status'],...taskMetadata(z)}});if(tasks)unique(tasks.map(t=>t.id));return {id:str(y.id,100),title:str(y.title,200),mode,options,vote:selected(y.vote,options,mode),decisions,revisionReason,...(parentId?{parentId}:{}),...(edits?{edits}:{}),...(tasks?{tasks}:{})} as Topic});
  unique(topics.map(t=>t.id));for(const [i,t] of topics.entries()){if(t.parentId&&!topics.slice(0,i).some(p=>p.id===t.parentId))throw Error('親議題の参照が不正');if(topicNumber(topics,t).split('.').length>5)throw Error('議題階層は5段まで');}const projectId=str(x.projectId,100);if(!projectIds.includes(projectId))throw Error('会議の紐付け先プロジェクトが存在しません');return {id:str(x.id,100),title:str(x.title,200),projectId,createdAt:date(x.createdAt),topics}});
- unique(result.map(x=>x.id));return result;
+ unique(result.map(x=>x.id));validateTaskGraph(result);return result;
 }
 export function createMeeting(d:Data,title:string,projectId:string):Data{
  if(!d.projects.some(p=>p.id===projectId&&!p.deleted&&!p.archived))throw Error('有効なプロジェクトを選択してください');
@@ -62,7 +64,7 @@ export function parseTopicBatch(input:string):{title:string;mode:Topic['mode'];o
 }
 export function addTopicBatch(d:Data,mid:string,input:string,parentId?:string):Data{return parseTopicBatch(input).reduce((next,t)=>addTopic(next,mid,t.title,t.mode,t.options,parentId),d)}
 export function addImplementationTask(d:Data,mid:string,tid:string,title:string):Data{return editTopic(d,mid,tid,t=>{const latest=t.decisions.at(-1);if(!latest||isOpen(t))throw Error('確定済み議題を選択');return {...t,tasks:[...(t.tasks??[]),{id:id(),decisionId:latest.id,title:str(title,200),status:'planned'}]}})}
-export function setTaskStatus(d:Data,mid:string,tid:string,taskId:string,status:ImplementationTask['status']):Data{return editTopic(d,mid,tid,t=>{if(!t.tasks?.some(x=>x.id===taskId))throw Error('タスクなし');return {...t,tasks:t.tasks.map(x=>x.id===taskId?{...x,status}:x)}})}
+export function setTaskStatus(d:Data,mid:string,tid:string,taskId:string,status:ImplementationTask['status']):Data{return editTopic(d,mid,tid,t=>{const task=t.tasks?.find(x=>x.id===taskId);if(!task)throw Error('タスクなし');if(status!=='planned'&&taskBlocked(d,task))throw Error('依存タスクの実装報告が必要です');return {...t,tasks:t.tasks!.map(x=>x.id===taskId?{...x,status}:x)}})}
 export function adoptionMessage(m:Meeting,projectName:string):string{
  const lines=[projectName+' '+m.title+' 正式採用内容。'];
  for(const t of m.topics){const d=t.decisions.at(-1);if(!d)continue;lines.push(topicNumber(m.topics,t)+'：'+(d.snapshot?.title??t.title)+' 第'+t.decisions.length+'版'+(isOpen(t)?'（再審議中・直近確定版）':'')+'。正式採用：'+decisionOptions(t,d).filter(o=>d.selected.includes(o.id)).map(o=>o.title+(o.detail?'（'+o.detail+'）':'')).join('、')+'。決定理由：'+(d.reason||'なし')+'。')}
@@ -73,3 +75,30 @@ export function meetingHTML(m:Meeting,projectName:string):string{
  const escape=(s:string)=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
  return '<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; style-src &apos;unsafe-inline&apos;"><title>JDD 公式仕様書</title><style>body{font:16px system-ui;max-width:900px;margin:32px auto;padding:16px;color:#101b2c}pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.8}</style><h1>公式開発仕様書</h1><pre>'+escape(adoptionMessage(m,projectName))+'</pre><h2>決定履歴</h2><pre>'+escape(meetingMarkdown(m,projectName))+'</pre></html>';
 }
+
+const taskPriorities=['S','A','B','C','D'] as const;
+function safeEvidenceURL(v:unknown){const raw=str(v,2048);const u=new URL(raw);if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash)throw Error('証拠URLは認証情報・クエリ・フラグメントなしのHTTPSに限定');return raw}
+function taskMetadata(z:Record<string,unknown>):Partial<ImplementationTask>{
+ const priority=z.priority===undefined?undefined:z.priority;if(priority!==undefined&&!taskPriorities.includes(priority as typeof taskPriorities[number]))throw Error('優先度が不正');
+ const version=z.version===undefined?undefined:str(z.version,60);if(version&&!/^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$/.test(version))throw Error('バージョン形式が不正');
+ const dependsOn=z.dependsOn===undefined?undefined:arr(z.dependsOn,100).map(x=>str(x,100));if(dependsOn)unique(dependsOn);
+ const evidence=z.evidence===undefined?undefined:arr(z.evidence,200).map(raw=>{const x=obj(raw);if(x.kind!=='implementation'&&x.kind!=='test')throw Error('証拠分類が不正');if(x.result!=='unverified'&&x.result!=='pass'&&x.result!=='fail')throw Error('検証結果が不正');if(x.kind==='implementation'&&x.result!=='unverified')throw Error('実装報告とテスト結果を分離してください');return {id:str(x.id,100),at:date(x.at),kind:x.kind,url:safeEvidenceURL(x.url),note:str(x.note,2000),result:x.result} as TaskEvidence});if(evidence)unique(evidence.map(e=>e.id));
+ return {...(priority?{priority:priority as ImplementationTask['priority']}:{}),...(version?{version}:{}),...(dependsOn?{dependsOn}:{}),...(evidence?{evidence}:{})};
+}
+export function taskRows(meetings:Meeting[]){return meetings.flatMap(m=>m.topics.flatMap(t=>(t.tasks??[]).map(task=>({meeting:m,topic:t,task}))))}
+function validateTaskGraph(meetings:Meeting[]){
+ const rows=taskRows(meetings);unique(rows.map(r=>r.task.id));const byId=new Map(rows.map(r=>[r.task.id,r]));
+ const degree=new Map<string,number>(),out=new Map<string,string[]>();
+ for(const r of rows){const deps=r.task.dependsOn??[];degree.set(r.task.id,deps.length);for(const dep of deps){const target=byId.get(dep);if(!target||target.meeting.projectId!==r.meeting.projectId||dep===r.task.id)throw Error('依存タスク参照が不正');const list=out.get(dep)??[];list.push(r.task.id);out.set(dep,list)}}
+ const queue=rows.filter(r=>!degree.get(r.task.id)).map(r=>r.task.id);for(let i=0;i<queue.length;i++){for(const child of out.get(queue[i])??[]){const n=degree.get(child)!-1;degree.set(child,n);if(!n)queue.push(child)}}if(queue.length!==rows.length)throw Error('循環依存は禁止です');
+}
+export function taskBlocked(d:Data,task:ImplementationTask){const rows=taskRows(d.meetings??[]);return (task.dependsOn??[]).some(id=>rows.find(r=>r.task.id===id)?.task.status!=='reported')}
+export function updateTaskPlan(d:Data,mid:string,tid:string,taskId:string,priority:NonNullable<ImplementationTask['priority']>,version:string,dependsOn:string[]):Data{
+ return editTopic(d,mid,tid,t=>{if(!t.tasks?.some(x=>x.id===taskId))throw Error('タスクなし');return {...t,tasks:t.tasks.map(x=>x.id===taskId?{...x,priority,version:version.trim()||undefined,dependsOn}:x)}})
+}
+export function appendTaskEvidence(d:Data,mid:string,tid:string,taskId:string,kind:TaskEvidence['kind'],url:string,note:string,result:TaskEvidence['result']):Data{
+ return editTopic(d,mid,tid,t=>{if(!t.tasks?.some(x=>x.id===taskId))throw Error('タスクなし');return {...t,tasks:t.tasks.map(x=>x.id===taskId?{...x,evidence:[...(x.evidence??[]),{id:id(),at:new Date().toISOString(),kind,url,note,result}]}:x)}})
+}
+export function validateTemplates(input:unknown):SavedTemplate[]{const rows=arr(input,100).map(raw=>{const x=obj(raw);const json=str(x.json,150000);parseTopicBatch(json);return {id:str(x.id,100),name:str(x.name,120),json}});unique(rows.map(r=>r.id));return rows}
+export function saveTemplate(d:Data,name:string,json:string):Data{return {...d,templates:validateTemplates([...(d.templates??[]),{id:id(),name,json}])}}
+export function taskCounts(d:Data){const tasks=taskRows(d.meetings??[]).map(x=>x.task);return {total:tasks.length,planned:tasks.filter(x=>x.status==='planned').length,active:tasks.filter(x=>x.status==='active').length,reported:tasks.filter(x=>x.status==='reported').length,blocked:tasks.filter(x=>taskBlocked(d,x)).length,withTest:tasks.filter(x=>x.evidence?.some(e=>e.kind==='test')).length}}

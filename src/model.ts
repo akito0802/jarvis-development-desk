@@ -1,12 +1,12 @@
-import {validateMeetings} from './meeting.ts';
-import type {Meeting} from './meeting.ts';
+import {validateMeetings,validateTemplates} from './meeting.ts';
+import type {Meeting,SavedTemplate} from './meeting.ts';
 export const VERSION='0.1.0';
 export const STATUSES=['企画','設計','開発中','検証中','公開済み','保守','休止','完了'] as const;
 export const PRIORITIES=['S','A','B','C','D'] as const;
 export const GENRE_GROUPS=['ゲーム','Web・ソフトウェア','学術・データベース','デザイン・映像・3D','音楽・音響','AI・シミュレーション','その他'];
 export type Project={id:string;name:string;description:string;genres:string[];priority:string;status:string;url:string;createdAt:string;updatedAt:string;archived:boolean;deleted:boolean};
 export type EventLog={id:string;at:string;action:string;target:string};
-export type Data={schema:1;projects:Project[];history:EventLog[];genreOriginals?:string[];meetingOriginals?:Record<string,string[]>;meetings?:Meeting[]};
+export type Data={schema:1;projects:Project[];history:EventLog[];genreOriginals?:string[];meetingOriginals?:Record<string,string[]>;meetings?:Meeting[];templates?:SavedTemplate[]};
 export const blank=():Data=>({schema:1,projects:[],history:[]});
 export const uid=()=>globalThis.crypto.randomUUID();
 export function safeURL(v:string){if(!v)return true;try{const u=new URL(v);return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password;}catch{return false;}}
@@ -30,7 +30,8 @@ export function validateData(input:unknown):Data{
  const genreOriginals=d.genreOriginals===undefined?undefined:validateGenreOriginals(d.genreOriginals);
  const meetingOriginals=d.meetingOriginals===undefined?undefined:validateMeetingOriginals(d.meetingOriginals);
  const meetings=d.meetings===undefined?undefined:validateMeetings(d.meetings,projects.map(p=>p.id));
- return {schema:1,projects,history,...(genreOriginals?{genreOriginals}:{}),...(meetingOriginals?{meetingOriginals}:{}),...(meetings?{meetings}:{})};
+ const templates=d.templates===undefined?undefined:validateTemplates(d.templates);
+ return {schema:1,projects,history,...(genreOriginals?{genreOriginals}:{}),...(meetingOriginals?{meetingOriginals}:{}),...(meetings?{meetings}:{}),...(templates?{templates}:{})};
 }
 export function record(d:Data,action:string,target:string):Data{return {...d,history:[{id:uid(),at:new Date().toISOString(),action,target},...d.history].slice(0,10000)};}
 export function putProject(d:Data,p:Project):Data{const valid=cleanProject(p);const found=d.projects.some(x=>x.id===valid.id);return record({...d,projects:found?d.projects.map(x=>x.id===valid.id?valid:x):[...d.projects,valid]},found?'プロジェクト更新':'プロジェクト登録',valid.name);}
@@ -98,7 +99,8 @@ export function prepareRestore(current:Data,incoming:Data):Data{
  for(const [q,names] of Object.entries(current.meetingOriginals??{})){if(originals[q]&&JSON.stringify(names)!==JSON.stringify(originals[q]))throw Error(q+'の登録済み原文と復元元が競合しています。');originals[q]=names;}
  const meetings=[...(next.meetings??[])];for(const currentMeeting of current.meetings??[]){const other=meetings.find(x=>x.id===currentMeeting.id);if(other&&JSON.stringify(other)!==JSON.stringify(currentMeeting))throw Error('登録済み会議との競合があるため復元を中止しました。');if(!other)meetings.push(currentMeeting);}
  if(meetings.length)validateMeetings(meetings,next.projects.map(p=>p.id));
- return record({...next,...(genre?{genreOriginals:genre}:{}),...(Object.keys(originals).length?{meetingOriginals:originals}:{}),...(meetings.length?{meetings}:{})},'バックアップ復元','全体');
+ const templates=[...(next.templates??[])];for(const t of current.templates??[]){const other=templates.find(x=>x.id===t.id);if(other&&JSON.stringify(other)!==JSON.stringify(t))throw Error('テンプレート競合');if(!other)templates.push(t)}
+ return record({...next,...(genre?{genreOriginals:genre}:{}),...(Object.keys(originals).length?{meetingOriginals:originals}:{}),...(meetings.length?{meetings}:{}),...(templates.length?{templates}:{})},'バックアップ復元','全体');
 }
 export async function loadRecovery():Promise<Data|null>{
  const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction('state','readonly');const req=tx.objectStore('state').get('before-restore');req.onsuccess=()=>{try{resolve(req.result===undefined?null:validateData(req.result));}catch(e){reject(e);}};req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close();tx.onabort=()=>{db.close();reject(tx.error);};});
