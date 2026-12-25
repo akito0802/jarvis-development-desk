@@ -179,3 +179,15 @@ test('keyboard skip link and native dialog escape restores focus without deletio
  const del=page.locator('.project').getByRole('button',{name:'削除',exact:true});await del.click();await expect(page.getByRole('dialog')).toBeVisible();
  await page.keyboard.press('Escape');await expect(page.getByRole('dialog')).toHaveCount(0);await expect(del).toBeFocused();await expect(page.getByRole('heading',{name:'Keyboard QA'})).toBeVisible();
 });
+
+test('meeting original registration and restore protection',async ({page})=>{
+ await open(page);await page.getByRole('button',{name:'仕様台帳を確認'}).click();await page.getByLabel('議題選択').selectOption('Q004');
+ await page.getByText('Q004 正式原文を登録（0/120）',{exact:true}).click();
+ await page.getByLabel('番号付き会議原文').fill(Array.from({length:120},(_,i)=>String(i+1).padStart(3,'0')+'：QA original '+i).join('\n'));
+ await page.getByRole('button',{name:'会議原文を確認'}).click();page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'会議原文を確定登録'}).click();
+ await expect(page.locator('.spec-row').last()).toContainText('QA original 119');
+ await settings(page);await page.getByLabel('JSONファイル選択',{exact:true}).setInputFiles({name:'old.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema:1,projects:[],history:[]}))});
+ await page.getByRole('button',{name:'復元する',exact:true}).click();await confirm(page);await expect(page.getByText('バックアップを復元しました',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'直前の復元前データを確認'}).click();await expect(page.getByRole('heading',{name:'復元プレビュー'})).toBeVisible();
+ await page.locator('aside').getByRole('button',{name:/公式仕様/}).click();await page.getByLabel('議題選択').selectOption('Q004');await expect(page.locator('.spec-row').last()).toContainText('QA original 119');
+});

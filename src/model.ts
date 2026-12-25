@@ -4,7 +4,7 @@ export const PRIORITIES=['S','A','B','C','D'] as const;
 export const GENRE_GROUPS=['ゲーム','Web・ソフトウェア','学術・データベース','デザイン・映像・3D','音楽・音響','AI・シミュレーション','その他'];
 export type Project={id:string;name:string;description:string;genres:string[];priority:string;status:string;url:string;createdAt:string;updatedAt:string;archived:boolean;deleted:boolean};
 export type EventLog={id:string;at:string;action:string;target:string};
-export type Data={schema:1;projects:Project[];history:EventLog[];genreOriginals?:string[]};
+export type Data={schema:1;projects:Project[];history:EventLog[];genreOriginals?:string[];meetingOriginals?:Record<string,string[]>};
 export const blank=():Data=>({schema:1,projects:[],history:[]});
 export const uid=()=>globalThis.crypto.randomUUID();
 export function safeURL(v:string){if(!v)return true;try{const u=new URL(v);return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password;}catch{return false;}}
@@ -26,7 +26,8 @@ export function validateData(input:unknown):Data{
  const projects=d.projects.map(cleanProject);if(new Set(projects.map(p=>p.id)).size!==projects.length)throw Error('プロジェクトID重複');
  const history=d.history.map((raw:unknown)=>{if(!raw||typeof raw!=='object')throw Error('履歴が不正');const r=raw as Record<string,unknown>;for(const k of ['id','at','action','target'])if(typeof r[k]!=='string'||(r[k] as string).length>500)throw Error('履歴が不正');if(!Number.isFinite(Date.parse(r.at as string)))throw Error('履歴日時が不正');return {id:r.id as string,at:r.at as string,action:r.action as string,target:r.target as string};});
  const genreOriginals=d.genreOriginals===undefined?undefined:validateGenreOriginals(d.genreOriginals);
- return {schema:1,projects,history,...(genreOriginals?{genreOriginals}:{})};
+ const meetingOriginals=d.meetingOriginals===undefined?undefined:validateMeetingOriginals(d.meetingOriginals);
+ return {schema:1,projects,history,...(genreOriginals?{genreOriginals}:{}),...(meetingOriginals?{meetingOriginals}:{})};
 }
 export function record(d:Data,action:string,target:string):Data{return {...d,history:[{id:uid(),at:new Date().toISOString(),action,target},...d.history].slice(0,10000)};}
 export function putProject(d:Data,p:Project):Data{const valid=cleanProject(p);const found=d.projects.some(x=>x.id===valid.id);return record({...d,projects:found?d.projects.map(x=>x.id===valid.id?valid:x):[...d.projects,valid]},found?'プロジェクト更新':'プロジェクト登録',valid.name);}
@@ -34,7 +35,7 @@ export function changeProject(d:Data,id:string,patch:Partial<Pick<Project,'archi
 export function filterProjects(d:Data,query:string,genre:string,view:string){const q=query.trim().toLowerCase();return d.projects.filter(p=>(view==='trash'?p.deleted:view==='archive'?p.archived&&!p.deleted:!p.deleted&&!p.archived)&&(!genre||p.genres.includes(genre))&&[p.name,p.description,p.genres.join(' ')].join(' ').toLowerCase().includes(q));}
 export function openDB():Promise<IDBDatabase>{return new Promise((resolve,reject)=>{const r=indexedDB.open('jdd-foundation-v1',1);r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('state'))r.result.createObjectStore('state');};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error('他のタブを閉じてください'));});}
 export async function load():Promise<Data>{const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction('state','readonly');const req=tx.objectStore('state').get('main');req.onsuccess=()=>{try{resolve(req.result===undefined?blank():validateData(req.result));}catch(e){reject(e);}};req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close();tx.onabort=()=>{db.close();reject(tx.error);};});}
-export async function save(d:Data,expected?:Data):Promise<void>{const valid=validateData(d);const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction('state','readwrite');const store=tx.objectStore('state');const req=store.get('main');let conflict=false;req.onsuccess=()=>{if(expected&&JSON.stringify(req.result??blank())!==JSON.stringify(expected)){conflict=true;tx.abort();return;}store.put(valid,'main');};tx.oncomplete=()=>{db.close();resolve();};tx.onabort=()=>{db.close();reject(conflict?Error('別のタブでデータが更新されました。再読み込みしてください。'):tx.error??Error('保存失敗'));};tx.onerror=()=>{};});}
+export async function save(d:Data,expected?:Data,recovery=false):Promise<void>{const valid=validateData(d);const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction('state','readwrite');const store=tx.objectStore('state');const req=store.get('main');let conflict=false;req.onsuccess=()=>{if(expected&&JSON.stringify(req.result??blank())!==JSON.stringify(expected)){conflict=true;tx.abort();return;}if(recovery)store.put(req.result??blank(),'before-restore');store.put(valid,'main');};tx.oncomplete=()=>{db.close();resolve();};tx.onabort=()=>{db.close();reject(conflict?Error('別のタブでデータが更新されました。再読み込みしてください。'):tx.error??Error('保存失敗'));};tx.onerror=()=>{};});}
 
 export function validateGenreOriginals(input:unknown):string[]{
  if(!Array.isArray(input)||input.length!==80||input.some(x=>typeof x!=='string'||!x.trim()||x.trim().length>80||/[\r\n]/.test(x)))throw Error('001〜080のジャンル名が必要です');
@@ -67,4 +68,33 @@ export function importRepos(data:Data,rows:RepoCandidate[],genres:string[],prior
  const seen=new Set(data.projects.map(p=>repoKey(p.url)).filter(Boolean));let next=data;const now=new Date().toISOString();
  for(const row of rows){const key=repoKey(row.url);if(row.issue||!key||seen.has(key))throw Error('重複・無効な候補があります');seen.add(key);next=putProject(next,cleanProject({id:uid(),name:row.name,description:'',genres,priority,status,url:key,createdAt:now,updatedAt:now,archived:false,deleted:false}));}
  return next;
+}
+
+export const ORIGINAL_COUNTS:Readonly<Record<string,number>>=Object.freeze({Q002:10,Q004:120,Q005:100,Q006:120,Q007:140,Q008:160,Q009:180,Q010:200,Q011:220});
+export function validateMeetingOriginals(input:unknown):Record<string,string[]>{
+ if(!input||typeof input!=='object'||Array.isArray(input))throw Error('会議原文データ形式が不正');
+ const result:Record<string,string[]>={};
+ for(const [q,items] of Object.entries(input)){const count=ORIGINAL_COUNTS[q];if(!Object.hasOwn(ORIGINAL_COUNTS,q)||!Array.isArray(items)||items.length!==count||items.some(n=>typeof n!=='string'||!n.trim()||n.length>500||/[\r\n]/.test(n)))throw Error(q+'の原文形式が不正');result[q]=items.map(n=>n.trim());}
+ return result;
+}
+export function parseMeetingOriginals(q:string,input:string):string[]{
+ if(!Object.hasOwn(ORIGINAL_COUNTS,q)||input.length>180000)throw Error('対象議題または容量が不正');
+ const lines=input.trim().split(/\r?\n/).filter(n=>n.trim());
+ const names=lines.map((line,i)=>{const match=line.trim().match(/^(\d{3})[：:]\s*(.+)$/);if(!match||Number(match[1])!==i+1)throw Error('番号が不正：'+(i+1));return match[2];});
+ return validateMeetingOriginals({[q]:names})[q];
+}
+export function addMeetingOriginals(data:Data,q:string,names:string[]):Data{
+ if(data.meetingOriginals?.[q])throw Error('登録済み原文は上書きできません');
+ return record({...data,meetingOriginals:{...data.meetingOriginals,...validateMeetingOriginals({[q]:names})}},'会議原文登録',q+'（ユーザー確認）');
+}
+export function prepareRestore(current:Data,incoming:Data):Data{
+ const next=validateData(incoming);
+ const genre=current.genreOriginals;
+ if(genre&&next.genreOriginals&&JSON.stringify(genre)!==JSON.stringify(next.genreOriginals))throw Error('登録済みQ003原文と復元元が競合しています。復元を中止しました。');
+ const originals={...next.meetingOriginals};
+ for(const [q,names] of Object.entries(current.meetingOriginals??{})){if(originals[q]&&JSON.stringify(names)!==JSON.stringify(originals[q]))throw Error(q+'の登録済み原文と復元元が競合しています。');originals[q]=names;}
+ return record({...next,...(genre?{genreOriginals:genre}:{}),...(Object.keys(originals).length?{meetingOriginals:originals}:{})},'バックアップ復元','全体');
+}
+export async function loadRecovery():Promise<Data|null>{
+ const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction('state','readonly');const req=tx.objectStore('state').get('before-restore');req.onsuccess=()=>{try{resolve(req.result===undefined?null:validateData(req.result));}catch(e){reject(e);}};req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close();tx.onabort=()=>{db.close();reject(tx.error);};});
 }
