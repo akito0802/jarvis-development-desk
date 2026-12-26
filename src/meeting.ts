@@ -1,9 +1,11 @@
 import type {Data} from './model.ts';
+import {specs} from './specs.ts';
+const officialSpecIds=new Set(specs.map(s=>s.id));
 export type Option={id:string;title:string;detail:string};
 export type Decision={id:string;at:string;selected:string[];reason:string;revisionReason:string;snapshot?:{title:string;mode:Topic['mode'];options:Option[]}};
 export type Topic={id:string;title:string;mode:'single'|'multiple';options:Option[];vote:string[];decisions:Decision[];revisionReason:string;parentId?:string;edits?:TopicEdit[];tasks?:ImplementationTask[]};
 export type TopicEdit={at:string;reason:string;title:string;options:Option[]};
-export type ImplementationTask={id:string;decisionId:string;title:string;status:'planned'|'active'|'reported';priority?:'S'|'A'|'B'|'C'|'D';version?:string;dependsOn?:string[];evidence?:TaskEvidence[]};
+export type ImplementationTask={id:string;decisionId:string;title:string;status:'planned'|'active'|'reported';priority?:'S'|'A'|'B'|'C'|'D';version?:string;dependsOn?:string[];evidence?:TaskEvidence[];specIds?:string[]};
 export type TaskEvidence={id:string;at:string;kind:'implementation'|'test';url:string;note:string;result:'unverified'|'pass'|'fail'};
 export type SavedTemplate={id:string;name:string;json:string};
 export type Meeting={id:string;title:string;projectId:string;createdAt:string;topics:Topic[]};
@@ -79,11 +81,12 @@ export function meetingHTML(m:Meeting,projectName:string):string{
 const taskPriorities=['S','A','B','C','D'] as const;
 function safeEvidenceURL(v:unknown){const raw=str(v,2048);const u=new URL(raw);if(u.protocol!=='https:'||u.username||u.password||u.search||u.hash)throw Error('証拠URLは認証情報・クエリ・フラグメントなしのHTTPSに限定');return raw}
 function taskMetadata(z:Record<string,unknown>):Partial<ImplementationTask>{
+ const specIds=z.specIds===undefined?undefined:arr(z.specIds,2950).map(x=>str(x,30));if(specIds){unique(specIds);if(specIds.some(x=>!officialSpecIds.has(x)))throw Error('正式仕様IDが存在しません')}
  const priority=z.priority===undefined?undefined:z.priority;if(priority!==undefined&&!taskPriorities.includes(priority as typeof taskPriorities[number]))throw Error('優先度が不正');
  const version=z.version===undefined?undefined:str(z.version,60);if(version&&!/^[A-Za-z0-9][A-Za-z0-9._-]{0,59}$/.test(version))throw Error('バージョン形式が不正');
  const dependsOn=z.dependsOn===undefined?undefined:arr(z.dependsOn,100).map(x=>str(x,100));if(dependsOn)unique(dependsOn);
  const evidence=z.evidence===undefined?undefined:arr(z.evidence,200).map(raw=>{const x=obj(raw);if(x.kind!=='implementation'&&x.kind!=='test')throw Error('証拠分類が不正');if(x.result!=='unverified'&&x.result!=='pass'&&x.result!=='fail')throw Error('検証結果が不正');if(x.kind==='implementation'&&x.result!=='unverified')throw Error('実装報告とテスト結果を分離してください');return {id:str(x.id,100),at:date(x.at),kind:x.kind,url:safeEvidenceURL(x.url),note:str(x.note,2000),result:x.result} as TaskEvidence});if(evidence)unique(evidence.map(e=>e.id));
- return {...(priority?{priority:priority as ImplementationTask['priority']}:{}),...(version?{version}:{}),...(dependsOn?{dependsOn}:{}),...(evidence?{evidence}:{})};
+ return {...(priority?{priority:priority as ImplementationTask['priority']}:{}),...(version?{version}:{}),...(dependsOn?{dependsOn}:{}),...(evidence?{evidence}:{}),...(specIds?.length?{specIds}:{})};
 }
 export function taskRows(meetings:Meeting[]){return meetings.flatMap(m=>m.topics.flatMap(t=>(t.tasks??[]).map(task=>({meeting:m,topic:t,task}))))}
 function validateTaskGraph(meetings:Meeting[]){
@@ -104,3 +107,6 @@ export function appendTaskEvidence(d:Data,mid:string,tid:string,taskId:string,ki
 export function validateTemplates(input:unknown):SavedTemplate[]{const rows=arr(input,100).map(raw=>{const x=obj(raw);const json=str(x.json,150000);parseTopicBatch(json);return {id:str(x.id,100),name:str(x.name,120),json}});unique(rows.map(r=>r.id));return rows}
 export function saveTemplate(d:Data,name:string,json:string):Data{return {...d,templates:validateTemplates([...(d.templates??[]),{id:id(),name,json}])}}
 export function taskCounts(d:Data){const tasks=taskRows(d.meetings??[]).map(x=>x.task);const statuses=new Map(tasks.map(t=>[t.id,t.status]));return {total:tasks.length,planned:tasks.filter(x=>x.status==='planned').length,active:tasks.filter(x=>x.status==='active').length,reported:tasks.filter(x=>x.status==='reported').length,blocked:tasks.filter(x=>(x.dependsOn??[]).some(id=>statuses.get(id)!=='reported')).length,withTest:tasks.filter(x=>x.evidence?.some(e=>e.kind==='test')).length}}
+
+export function setTaskSpecs(d:Data,mid:string,tid:string,taskId:string,ids:string[]):Data{return editTopic(d,mid,tid,t=>{if(!t.tasks?.some(x=>x.id===taskId))throw Error('実装タスクが存在しません');return {...t,tasks:t.tasks.map(x=>x.id===taskId?{...x,specIds:ids}:x)}})}
+export function parseTaskSpecIds(text:string){const ids=text.trim().split(/[\s,、]+/).filter(Boolean).map(x=>x.toUpperCase());unique(ids);if(ids.length>2950||ids.some(x=>!officialSpecIds.has(x)))throw Error('正式仕様IDが不正です（例 Q018-064）');return ids}

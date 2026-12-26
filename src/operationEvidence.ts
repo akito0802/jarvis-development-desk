@@ -1,5 +1,5 @@
-// Historical verified CI #33 only. No automatic acceptance or future-run success claims.
-export const operationBaseline={sha:'99be77fdf772ca30fd16cab422e945fb20b20109',url:'https://github.com/akito0802/jarvis-development-desk/actions/runs/51922791456',unit:112,browser:96};
+// Historical verified CI #34 only. No automatic acceptance or future-run success claims.
+export const operationBaseline={sha:'c81ef37e6cd02d3b4e89a47abef8cdc3ec8fbc3e',url:'https://github.com/akito0802/jarvis-development-desk/actions/runs/51924810412',unit:118,browser:100};
 export const operationEvidence=[
   {
     "id": "home",
@@ -34,7 +34,8 @@ export const operationEvidence=[
       "meeting original registration and restore protection",
       "Q018-020 partial genre recovery stays separate and incomplete input is rejected",
       "Q003 conflicting candidate positions are visible without registering originals",
-      "recovered 1330 originals are visible and bulk registration preserves local storage semantics"
+      "recovered 1330 originals are visible and bulk registration preserves local storage semantics",
+      "all catalogue JSON rows and acceptance selector show recovered names before terminal registration"
     ],
     "remaining": "全原文収録済み・端末一括登録と不一致照合は利用者ごと"
   },
@@ -156,4 +157,4 @@ export const operationEvidence=[
     "remaining": "全異常系・実機未検証"
   }
 ];
-export function operationsMarkdown(){return ['# 全16管理室 操作証拠一覧','基準CI #33: '+operationBaseline.url,'対象SHA: '+operationBaseline.sha,'全208件合格。関連テストであり、全操作・受入合格ではない。',...operationEvidence.flatMap(r=>['## '+r.name,...r.tests.map(t=>'- '+t),'- 残課題：'+r.remaining])].join('\n')+'\n'}
+export function operationsMarkdown(){return ['# 全16管理室 操作証拠一覧','基準CI #34: '+operationBaseline.url,'対象SHA: '+operationBaseline.sha,'全218件合格。関連テストであり、全操作・受入合格ではない。',...operationEvidence.flatMap(r=>['## '+r.name,...r.tests.map(t=>'- '+t),'- 残課題：'+r.remaining])].join('\n')+'\n'}
