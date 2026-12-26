@@ -465,3 +465,22 @@ test('all sixteen rooms remain reachable through the mobile navigation with name
  const menu=page.getByRole('button',{name:'管理室メニュー',exact:true});
  for(const name of names){await menu.click();const nav=page.locator('aside').getByRole('button',{name,exact:true});await expect(nav).toBeVisible();await nav.click();await expect(page.locator('main h1')).toHaveCount(1);await expect(page.locator('main h1')).toBeVisible();await expect(menu).toHaveAttribute('aria-expanded','false');}
 });
+
+test('milestone restore and dashboard aggregate retain the recorded work',async({page})=>{
+ await open(page);await create(page,'Aggregate QA');await expect(page.getByRole('heading',{name:'Aggregate QA',exact:true})).toBeVisible();await page.locator('aside').getByRole('button',{name:'開発進捗',exact:true}).click();const p=page.locator('.milestone-planner');
+ await p.getByLabel('マイルストーン対象作品').selectOption({label:'Aggregate QA'});await p.getByLabel('マイルストーン名').fill('Effort QA');await p.getByLabel('目標日').fill('2027-01-05');await p.getByRole('button',{name:'マイルストーンを登録',exact:true}).click();
+ await p.getByText('進捗率・計画実績比較',{exact:true}).click();await p.getByLabel('進捗率（%）',{exact:true}).fill('40');await p.getByLabel('予定工数（時間）',{exact:true}).fill('10');await p.getByLabel('実績工数（時間）',{exact:true}).fill('12');await p.getByRole('button',{name:'計画・実績を保存'}).click();await expect(p).toContainText('工数差 2 時間');
+ page.once('dialog',d=>d.accept());await p.getByRole('button',{name:'削除',exact:true}).click();await expect(p).toContainText('削除済みマイルストーン（1件）');await p.getByText('削除済みマイルストーン（1件）',{exact:true}).click();page.once('dialog',d=>d.accept());await p.getByRole('button',{name:'削除済みマイルストーンを復元'}).click();await expect(p).toContainText('完了申告 0/1件');
+ await page.locator('aside').getByRole('button',{name:'開発司令室',exact:true}).click();const dashboard=page.locator('.work-dashboard');await dashboard.getByLabel('実績集計作品',{exact:true}).selectOption({label:'Aggregate QA'});await expect(dashboard).toContainText('工数超過 1件');await expect(dashboard).toContainText('12.00 h');
+});
+test('individual backup generation deletion preserves the other snapshot',async({page})=>{
+ await open(page);await settings(page);const p=page.getByRole('heading',{name:'バックアップ世代管理・容量確認'}).locator('..');
+ for(let i=0;i<2;i++){await p.getByRole('button',{name:'確定データの世代を保存',exact:true}).click();await expect(p.getByRole('button',{name:'この世代の復元をプレビュー'})).toHaveCount(i+1)}
+ page.once('dialog',d=>d.accept());await p.getByRole('button',{name:'この世代を削除',exact:true}).first().click();await expect(p.getByRole('button',{name:'この世代の復元をプレビュー'})).toHaveCount(1);
+ await p.getByText('世代の整合性・競合確認',{exact:true}).click();await p.getByRole('button',{name:'非破壊で復元可能性を検査'}).click();await expect(p).toContainText('整合性検査合格・差分 0件');
+});
+test('named search presets and optional virtual results preserve search access',async({page})=>{
+ await open(page);await page.locator('aside').getByRole('button',{name:'横断検索',exact:true}).click();
+ await page.getByLabel('横断検索キーワード').fill('Q018');await page.getByLabel('検索対象管理室',{exact:true}).selectOption('specs');await page.getByText('複数検索プリセット',{exact:true}).click();await page.getByLabel('プリセット名').fill('Initial');await page.getByRole('button',{name:'名前付き条件を保存'}).click();await expect(page.getByText('Initial',{exact:true})).toBeVisible();
+ await page.getByLabel('横断検索キーワード').fill('other');await page.getByRole('button',{name:'適用',exact:true}).click();await expect(page.getByLabel('横断検索キーワード')).toHaveValue('Q018');await page.getByRole('checkbox',{name:'省描画スクロール（固定行・最大8件描画）'}).check();await expect(page.locator('.virtual-hit')).toHaveCount(8);
+});
