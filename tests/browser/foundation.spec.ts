@@ -458,3 +458,10 @@ test('milestone work compares declared effort and persists after reload',async({
  await p.getByLabel('マイルストーン対象作品').selectOption({label:'Work QA'});await p.getByLabel('マイルストーン名').fill('Effort');await p.getByLabel('開始日（任意）').fill('2027-01-01');await p.getByLabel('目標日').fill('2027-01-05');await p.getByRole('button',{name:'マイルストーンを登録',exact:true}).click();
  await p.getByText('進捗率・計画実績比較',{exact:true}).click();await p.getByLabel('進捗率（%）',{exact:true}).fill('40');await p.getByLabel('予定工数（時間）',{exact:true}).fill('10');await p.getByLabel('実績工数（時間）',{exact:true}).fill('12');await p.getByRole('button',{name:'計画・実績を保存'}).click();await expect(p).toContainText('工数差 2 時間');await expect(p).toContainText('進捗申告 40%');
 });
+
+test('all sixteen rooms remain reachable through the mobile navigation with named heading',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await open(page);
+ const names=['開発司令室','プロジェクト','公式仕様','設計資料','公式設定会議','開発進捗','実装タスク','品質保証','外部連携','AIチーム','専門管理','分析・報告','制作連携','横断検索','初期計画精査','保存・設定'];
+ const menu=page.getByRole('button',{name:'管理室メニュー',exact:true});
+ for(const name of names){await menu.click();const nav=page.locator('aside').getByRole('button',{name,exact:true});await expect(nav).toBeVisible();await nav.click();await expect(page.locator('main h1')).toHaveCount(1);await expect(page.locator('main h1')).toBeVisible();await expect(menu).toHaveAttribute('aria-expanded','false');}
+});
