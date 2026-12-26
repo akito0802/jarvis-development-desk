@@ -85,3 +85,16 @@ main[data-room="home"] .release-overview{border-top:3px solid var(--room-accent)
 .gantt-bar{position:absolute;height:100%;min-width:3px;background:var(--accent);border-radius:4px}.gantt-bar.late{background:var(--danger)}
 main[data-room] input[type=search],main[data-room] .task-filters input,main[data-room] .task-filters select{width:100%}
 @media(max-width:500px){.gantt-row{grid-template-columns:1fr;gap:3px}main[data-room] h1{padding-inline-start:8px}main[data-room] .toolbar>button{white-space:normal;max-width:100%}.dependency-planner .line{align-items:flex-start}.milestone-planner .toolbar>button{flex:1 1 40%}}
+
+/* Foundation 33: responsive network viewport and quick access */
+.network-viewport{width:100%;max-height:440px;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:12px;background:var(--bg);touch-action:pan-x pan-y}
+.network-viewport canvas{display:block;max-width:none}
+.network-panel{min-width:0}.network-panel .toolbar{flex-wrap:wrap}
+.command-shortcuts .toolbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.command-shortcuts .toolbar button{margin:0;min-width:0;white-space:normal}
+main[data-room] .eyebrow{border-bottom:1px solid var(--line);padding-bottom:8px}
+main[data-room] .panel>h2{padding-bottom:8px;border-bottom:1px solid var(--line)}
+main[data-room="specs"] .spec-row,main[data-room="audit"] .spec-row{border-inline-start:2px solid var(--line);padding-inline-start:8px}
+main[data-room="tasks"] .task-card,main[data-room="versions"] .milestone-planner{border-top:2px solid var(--room-accent)}
+main[data-room="analysis"] .metric,main[data-room="home"] .metric{font-variant-numeric:tabular-nums}
+@media(max-width:500px){.network-viewport{max-height:330px}.network-panel .toolbar button{flex:1 1 20%}.command-shortcuts .toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.milestone-planner select[multiple]{min-height:100px}}
