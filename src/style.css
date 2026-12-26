@@ -73,3 +73,15 @@ main[data-room] .panel progress{width:100%;accent-color:var(--accent);height:9px
 .dependency-node button{margin:0!important;min-height:44px}
 @media(max-width:800px){main[data-room] button:not(.theme){min-height:44px}main[data-room] .dependency-diagram{grid-template-columns:minmax(0,1fr)}.dependency-arrow{transform:rotate(90deg)}.dependency-planner .line{flex-wrap:wrap}main[data-room] input:not([type=checkbox]):not([type=radio]),main[data-room] select,main[data-room] textarea{font-size:16px;min-height:44px}main[data-room] .panel button+button{margin-left:0}.bottom button{min-height:48px}main[data-room="home"] .hero{padding:16px}}
 @media(prefers-reduced-motion:reduce){.app *{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Foundation 32: room-specific visual accents, timelines and responsive filters */
+main[data-room="home"]{--room-accent:#77a9df}main[data-room="projects"]{--room-accent:#80bcae}main[data-room="specs"]{--room-accent:#91a9e1}main[data-room="documents"]{--room-accent:#b0a3d8}main[data-room="meeting"]{--room-accent:#86b6d5}main[data-room="versions"]{--room-accent:#8ac0c0}main[data-room="tasks"]{--room-accent:#b5adcf}main[data-room="quality"]{--room-accent:#8cbea0}main[data-room="integrations"]{--room-accent:#a0b6d1}main[data-room="team"]{--room-accent:#a9a0d2}main[data-room="special"]{--room-accent:#a6b9a3}main[data-room="analysis"]{--room-accent:#8bb9e0}main[data-room="creative"]{--room-accent:#c0a2b9}main[data-room="search"]{--room-accent:#9bb5ca}main[data-room="audit"]{--room-accent:#c4b78d}main[data-room="settings"]{--room-accent:#a4b2c0}
+main[data-room] h1{border-inline-start:4px solid var(--room-accent,var(--accent));padding-inline-start:12px}
+main[data-room="home"] .hero{background:linear-gradient(125deg,var(--panel) 30%,var(--side));border-inline-start:4px solid var(--room-accent);box-shadow:0 8px 28px #0002}
+main[data-room="home"] .release-overview{border-top:3px solid var(--room-accent)}
+.level-chart .line{display:grid;grid-template-columns:74px minmax(0,1fr) 40px;gap:8px}
+.gantt-row{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,2fr);gap:12px;align-items:center;margin:12px 0}
+.gantt-track{height:18px;position:relative;background:var(--bg);border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.gantt-bar{position:absolute;height:100%;min-width:3px;background:var(--accent);border-radius:4px}.gantt-bar.late{background:var(--danger)}
+main[data-room] input[type=search],main[data-room] .task-filters input,main[data-room] .task-filters select{width:100%}
+@media(max-width:500px){.gantt-row{grid-template-columns:1fr;gap:3px}main[data-room] h1{padding-inline-start:8px}main[data-room] .toolbar>button{white-space:normal;max-width:100%}.dependency-planner .line{align-items:flex-start}.milestone-planner .toolbar>button{flex:1 1 40%}}
