@@ -430,3 +430,15 @@ test('milestone edits schedule, filters overdue and soft deletes with history',a
  await p.getByText('変更履歴 1件',{exact:true}).click();await expect(p).toContainText('Schedule test');
  page.once('dialog',d=>d.accept());await p.getByRole('button',{name:'削除',exact:true}).click();await expect(p).toContainText('完了申告 0/0件');await expect(p).toContainText('削除済みマイルストーン（1件）');
 });
+
+test('network zoom and explicit dependency reinstatement',async({page})=>{
+ await open(page);await page.locator('aside').getByRole('button',{name:'公式仕様',exact:true}).click();await page.getByText('独立仕様依存関係の管理',{exact:true}).click();const p=page.locator('.dependency-planner');
+ await p.getByLabel('依存元仕様ID').fill('Q018-001');await p.getByLabel('前提仕様ID').fill('Q018-002');await p.getByRole('button',{name:'仕様依存を登録',exact:true}).click();await expect(p).toContainText('登録済み依存関係 1件');
+ await p.getByText('全体ネットワーク表示',{exact:true}).click();await expect(p.locator('canvas')).toBeVisible();await p.getByRole('button',{name:'拡大',exact:true}).click();await expect(p).toContainText('125%');
+ page.once('dialog',d=>d.accept());await p.getByRole('button',{name:'Q018-002への依存を解除'}).click();await expect(p).toContainText('解除記録 1件');
+ await p.getByText('解除済み依存関係',{exact:true}).click();page.once('dialog',d=>d.accept());await p.getByRole('button',{name:'再登録',exact:true}).click();await expect(p).toContainText('登録済み依存関係 1件 ／ 解除記録 0件');
+});
+test('command shortcuts persist and storage audit reads saved data',async({page})=>{
+ await open(page);const p=page.locator('.command-shortcuts');await p.getByText('ショートカットのカスタマイズ',{exact:true}).click();await p.getByRole('checkbox',{name:'保存・設定',exact:true}).check();await expect(p.getByRole('button',{name:'保存・設定へ',exact:true})).toBeVisible();
+ await page.reload();await open(page);await p.getByRole('button',{name:'保存・設定へ',exact:true}).click();await page.getByRole('button',{name:'保存済みデータを監査'}).click();await expect(page.getByText(/保存形式・参照・循環検査合格/)).toBeVisible();
+});
