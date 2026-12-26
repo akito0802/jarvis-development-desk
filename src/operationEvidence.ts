@@ -1,5 +1,5 @@
-// Historical verified CI #30 only. No automatic acceptance or future-run success claims.
-export const operationBaseline={sha:'64047776c2ee55b8631135ddb43b2ae9c15cdeba',url:'https://github.com/akito0802/jarvis-development-desk/actions/runs/51920511204',unit:92,browser:82};
+// Historical verified CI #31 only. No automatic acceptance or future-run success claims.
+export const operationBaseline={sha:'9f93b46a22b03ea83ae5b77b5261daff6977a185',url:'https://github.com/akito0802/jarvis-development-desk/actions/runs/51921575571',unit:100,browser:88};
 export const operationEvidence=[
   {
     "id": "home",
@@ -18,6 +18,7 @@ export const operationEvidence=[
       "project create, edit, search, reload persistence, archive, trash and restore",
       "project list paginates persisted data and filters across every page",
       "project edit cancellation and delete cancellation retain original record",
+      "Q018-056 project detail reveals identity and safe external link",
       "Q018-034 navigation focus moves to main content and project tabs expose state"
     ],
     "remaining": "大量データ実機速度未測定"
@@ -146,9 +147,10 @@ export const operationEvidence=[
       "download JSON, reject invalid import, confirm restore and retain data after reload",
       "stale second tab cannot overwrite newer committed project data",
       "Q018-069 Q018-079 rejected backup clears stale preview and cancel keeps existing project",
+      "Q018-079 stale save conflict recovery explicitly discards only unsaved input",
       "Q018-066 Q018-082 Q018-085 real browser persists 20000 projects through import reload edit and export"
     ],
     "remaining": "全異常系・実機未検証"
   }
 ];
-export function operationsMarkdown(){return ['# 全16管理室 操作証拠一覧','基準CI #30: '+operationBaseline.url,'対象SHA: '+operationBaseline.sha,'全174件合格。関連テストであり、全操作・受入合格ではない。',...operationEvidence.flatMap(r=>['## '+r.name,...r.tests.map(t=>'- '+t),'- 残課題：'+r.remaining])].join('\n')+'\n'}
+export function operationsMarkdown(){return ['# 全16管理室 操作証拠一覧','基準CI #31: '+operationBaseline.url,'対象SHA: '+operationBaseline.sha,'全188件合格。関連テストであり、全操作・受入合格ではない。',...operationEvidence.flatMap(r=>['## '+r.name,...r.tests.map(t=>'- '+t),'- 残課題：'+r.remaining])].join('\n')+'\n'}
