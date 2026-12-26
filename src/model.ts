@@ -150,10 +150,14 @@ export async function snapshotGeneration():Promise<void>{const db=await openDB()
 
 export async function deleteBackupGeneration(id:string):Promise<void>{const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction('state','readwrite'),store=tx.objectStore('state'),req=store.get(generationKey);let error:unknown;req.onsuccess=()=>{try{const rows=readGenerations(req.result);if(!rows.some(x=>x.id===id))throw Error('世代が存在しません');store.put(rows.filter(x=>x.id!==id),generationKey)}catch(e){error=e;tx.abort()}};tx.oncomplete=()=>{db.close();resolve()};tx.onabort=()=>{db.close();reject(error??tx.error??Error('世代削除失敗'))}})}
 export function backupRecordDiff(current:Data,incoming:Data){
- const effective=prepareRestore(current,incoming);
+ return compareBackupRecords(current,prepareRestore(current,incoming));
+}
+export function compareBackupRecords(current:Data,effective:Data){
  const rows:{kind:string;id:string;change:'追加'|'変更'|'除外';fields:string[]}[]=[];
  function diff<T extends {id:string}>(kind:string,before:readonly T[],after:readonly T[]){const a=new Map(before.map(x=>[x.id,x])),b=new Map(after.map(x=>[x.id,x]));for(const [id,x] of b){const old=a.get(id);if(!old)rows.push({kind,id,change:'追加',fields:[]});else if(JSON.stringify(old)!==JSON.stringify(x)){const o=old as Record<string,unknown>,v=x as Record<string,unknown>;rows.push({kind,id,change:'変更',fields:[...new Set([...Object.keys(o),...Object.keys(v)])].filter(k=>JSON.stringify(o[k])!==JSON.stringify(v[k]))})}}for(const id of a.keys())if(!b.has(id))rows.push({kind,id,change:'除外',fields:[]})}
- diff('作品',current.projects,effective.projects);diff('会議',current.meetings??[],effective.meetings??[]);diff('版',current.releases??[],effective.releases??[]);diff('仕様依存',current.planning?.edges??[],effective.planning?.edges??[]);diff('マイルストーン',current.planning?.milestones??[],effective.planning?.milestones??[]);diff('受入',current.acceptance??[],effective.acceptance??[]);
+ diff('作品',current.projects,effective.projects);diff('会議',current.meetings??[],effective.meetings??[]);diff('版',current.releases??[],effective.releases??[]);diff('仕様依存',current.planning?.edges??[],effective.planning?.edges??[]);diff('マイルストーン',current.planning?.milestones??[],effective.planning?.milestones??[]);diff('受入',current.acceptance??[],effective.acceptance??[]);diff('計画テンプレート',current.planning?.planTemplates??[],effective.planning?.planTemplates??[]);
  return rows
 }
 export function recoveryDiagnostics(current:Data,incoming:Data){try{return {ok:true,changes:backupRecordDiff(current,incoming),error:''}}catch(e){return {ok:false,changes:[],error:String(e)}}}
+
+export function recoveryCandidate(current:Data,incoming:Data){return prepareRestore(current,incoming)}
