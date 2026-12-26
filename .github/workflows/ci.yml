@@ -1,0 +1,51 @@
+name: Foundation CI
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - name: Verify lockfile remains unchanged
+        run: git diff --exit-code -- package.json package-lock.json
+      - name: Dependency advisory audit (high or critical blocks release)
+        shell: bash
+        run: |
+          set +e
+          npm audit --audit-level=high --json > dependency-audit.json
+          result=$?
+          echo "JDD_NPM_AUDIT_EXIT=$result"
+          node -e "const a=require('./dependency-audit.json'); console.log('JDD_NPM_AUDIT_SUMMARY='+JSON.stringify(a.metadata?.vulnerabilities??{error:a.error?.code??'unavailable'}))"
+          echo "JDD_AUDIT_EXIT=$result" >> "$GITHUB_ENV"
+          exit 0
+      - run: npm test
+      - name: Measure synthetic 20000-project model workloads
+        run: node --experimental-strip-types scripts/benchmark.ts
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npm run test:browser
+      - name: Enforce dependency audit gate
+        if: always()
+        run: |
+          test "${JDD_AUDIT_EXIT:-missing}" = 0
+          node -e "const a=require('./dependency-audit.json'); const v=a.metadata?.vulnerabilities; if(!v||a.error||v.high!==0||v.critical!==0) process.exit(1)"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: foundation-browser-qa
+          path: |
+            playwright-report/
+            test-results/
+            dependency-audit.json
+            performance-report.json
+            package-lock.json
+          if-no-files-found: ignore
+          retention-days: 7
