@@ -389,3 +389,11 @@ test('record-level recovery differences and conflict diagnostics do not mutate s
  assert.equal(recoveryDiagnostics(a,b).ok,false);assert.equal(JSON.stringify(a),before);
  const next={...x.d,projects:x.d.projects.map(p=>({...p,name:'Renamed'}))};assert.ok(backupRecordDiff(x.d,next).some(x=>x.kind==='作品'&&x.fields.includes('name')));
 });
+
+import {makePlanTemplate,applyPlanTemplate,cloneProjectPlan} from '../src/planning.ts';
+test('Q018-069 project plan template shifts dates and remaps dependencies without copying actuals',()=>{
+ const x=evidenceFixture();let d=addMilestone(x.d,'test','A','2027-01-03',[],'2027-01-01',x.rid);d=addMilestone(d,'test','B','2027-01-05',['Q018-001'],'2027-01-04',x.rid);const [a,b]=d.planning!.milestones;d=setMilestoneDependencies(d,b.id,[a.id]);d=setMilestoneWork(d,a.id,{progress:100,plannedHours:10,actualHours:12});d=setMilestoneStatus(d,a.id,'done');
+ const target={...d.projects[0],id:'target',name:'Clone target'};d={...d,projects:[...d.projects,target]};const copied=cloneProjectPlan(d,'test','target','2027-02-01'),rows=copied.planning!.milestones.filter(m=>m.projectId==='target');assert.equal(rows.length,2);assert.equal(rows[0].due,'2027-02-03');assert.equal(rows[1].due,'2027-02-05');assert.deepEqual(rows[1].dependsOn,[rows[0].id]);assert.notEqual(rows[0].id,a.id);assert.deepEqual(rows[0].work,{plannedHours:10});assert.equal(rows[0].status,'planned');assert.equal(rows[0].releaseId,undefined);assert.equal(rows[0].history,undefined);
+ assert.throws(()=>cloneProjectPlan(d,'test','test','2027-02-01'));assert.throws(()=>applyPlanTemplate(d,'target',makePlanTemplate(d,'test','A'),'2027-02-30'));
+ const template=makePlanTemplate(d,'test','A');template.items[0].prerequisites=[1];assert.throws(()=>applyPlanTemplate(d,'target',template,'2027-02-01'),/循環/);
+});
