@@ -64,3 +64,33 @@ export function specificationRiskQueue(rows:ReturnType<typeof specificationRiskR
  const rank=(r:typeof rows[number])=>r.risks.includes('failed')?0:r.risks.includes('blocked')?1:r.risks.includes('unfinished')?2:r.risks.includes('missingEvidence')?3:r.risks.includes('unlinked')?4:r.risks.includes('unverified')?5:6;
  return rows.filter(r=>filter?r.risks.includes(filter):r.risks.some(k=>k!=='reportedPass')).sort((a,b)=>rank(a)-rank(b)||a.id.localeCompare(b.id));
 }
+
+export function unlinkedMeetingSpecs(data:Data,mid:string,tid:string,q:string){
+ const meeting=(data.meetings??[]).find(m=>m.id===mid),topic=meeting?.topics.find(t=>t.id===tid),latest=topic?.decisions.at(-1);
+ if(!meeting||!topic||!latest||isOpen(topic))throw Error('確定済み議題を選択');
+ const group=specs.filter(s=>s.id.startsWith(q+'-'));if(!group.length)throw Error('正式仕様議題を選択');
+ const existing=new Set((topic.tasks??[]).filter(t=>t.decisionId===latest.id).flatMap(t=>t.specIds??[]));
+ const missing=group.filter(s=>!existing.has(s.id)).map(s=>s.id);
+ return {total:group.length,linked:group.length-missing.length,missing,available:Math.max(0,200-(topic.tasks?.length??0)),batch:missing.slice(0,Math.min(100,Math.max(0,200-(topic.tasks?.length??0))))};
+}
+export function specificationDependencies(data:Data,id:string){
+ const all=taskRows(data.meetings??[]),byId=new Map(all.map(r=>[r.task.id,r])),rows=all.filter(r=>r.task.specIds?.includes(id));
+ const result=new Map<string,{specId:string;taskId:string;projectId:string;status:string}>();
+ for(const r of rows)for(const dep of r.task.dependsOn??[]){const target=byId.get(dep);if(!target)continue;for(const specId of target.task.specIds??[]){if(specId===id)continue;const key=JSON.stringify([specId,dep]);result.set(key,{specId,taskId:dep,projectId:target.meeting.projectId,status:target.task.status});}}
+ return [...result.values()].sort((a,b)=>a.specId.localeCompare(b.specId)||a.taskId.localeCompare(b.taskId));
+}
+export function specificationRetestHistory(data:Data,id:string,sha:string){
+ if(!/^[a-f0-9]{40}$/i.test(sha))throw Error('40桁の対象SHAが必要');
+ const history=(data.acceptance??[]).filter(x=>x.specId===id&&x.commit===sha.toLowerCase()).sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
+ let failures=0,retests=0,awaiting=false;
+ for(const x of history){if(x.result==='fail'){failures++;awaiting=true}else if(x.result==='pass'&&awaiting){retests++;awaiting=false}}
+ return {history,failures,retests,awaiting};
+}
+export function projectProgressRows(data:Data,projectId:string){
+ const project=data.projects.find(p=>p.id===projectId);if(!project)throw Error('作品なし');
+ const rows=taskRows(data.meetings??[]).filter(r=>r.meeting.projectId===projectId),byId=new Map(rows.map(r=>[r.task.id,r.task]));
+ const tally=(tasks:typeof rows)=>({total:tasks.length,reported:tasks.filter(r=>r.task.status==='reported').length,linkedSpecs:new Set(tasks.flatMap(r=>r.task.specIds??[])).size,failed:tasks.filter(r=>specificationProgress([r]).failedTests>0).length});
+ const releases=(data.releases??[]).filter(r=>r.projectId===projectId).map(r=>{const ids=new Set(r.taskIds);const cases=r.cases.map(c=>c.runs.at(-1)?.result);return {id:r.id,name:r.name,stage:r.stage,...tally(rows.filter(x=>ids.has(x.task.id))),tests:cases.length,pass:cases.filter(x=>x==='pass').length,fail:cases.filter(x=>x==='fail').length,unrecorded:cases.filter(x=>!x).length,missingTaskRefs:r.taskIds.filter(id=>!byId.has(id)).length}});
+ const labels=[...new Set(rows.map(r=>r.task.version??''))].sort().map(label=>({label,...tally(rows.filter(r=>(r.task.version??'')===label))}));
+ return {projectId,name:project.name,...tally(rows),releases,labels};
+}
