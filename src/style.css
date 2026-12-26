@@ -45,3 +45,5 @@ main:focus{outline:none}main:focus-visible{outline:2px solid var(--accent);outli
 .draft-recovery .entry-card{margin:8px 0}.draft-recovery strong,.draft-warning{overflow-wrap:anywhere}.draft-state{border-inline-start:3px solid var(--accent);padding-inline-start:10px;font-size:.9rem}.draft-warning{border:1px solid var(--line);border-radius:8px;padding:10px}@media(max-width:500px){.draft-recovery .toolbar button{flex:1 1 40%;min-height:44px}}
 
 .recovered-originals .entry-card{overflow-wrap:anywhere}.recovered-originals details{margin-top:10px}.recovered-originals summary{cursor:pointer;line-height:1.6}@media(max-width:500px){.recovered-originals>button{width:100%;min-height:44px}}
+
+.draft-recovery .entry-card:focus-within{outline:1px solid var(--accent)}.recovered-originals .secondary{margin-block:6px}.acceptance-panel p{overflow-wrap:anywhere}@media(max-width:500px){.draft-state{line-height:1.6}.recovered-originals button{white-space:normal;max-width:100%}.acceptance-panel select{max-width:100%}}

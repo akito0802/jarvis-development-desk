@@ -8,7 +8,7 @@ export const MAX_DRAFTS=20;
 export const emptyDraft=():Draft=>({name:'',description:'',genres:'',priority:'A',status:'企画',url:''});
 export function validateDraft(raw:unknown):StoredDraft{
  if(!raw||typeof raw!=='object')throw Error('下書き形式が不正');
- const d=raw as Record<string,unknown>;if(d.schema!==1||typeof d.id!=='string'||!/^[a-f0-9-]{36}$/i.test(d.id)||typeof d.at!=='string'||!Number.isFinite(Date.parse(d.at))||!d.fields||typeof d.fields!=='object')throw Error('下書き形式が不正');
+ const d=raw as Record<string,unknown>;if(d.schema!==1||typeof d.id!=='string'||!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(d.id)||typeof d.at!=='string'||!Number.isFinite(Date.parse(d.at))||!d.fields||typeof d.fields!=='object')throw Error('下書き形式が不正');
  const fields=d.fields as Record<string,unknown>;const limits={name:120,description:10000,genres:6400,priority:1,status:20,url:2048};
  const out={} as Draft;for(const k of Object.keys(limits) as (keyof Draft)[]){const value=fields[k];if(typeof value!=='string'||value.length>limits[k])throw Error('下書き入力が不正');out[k]=value}
  if(!PRIORITIES.some(x=>x===out.priority)||!STATUSES.some(x=>x===out.status))throw Error('下書き状態が不正');
