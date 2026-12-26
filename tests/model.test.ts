@@ -421,3 +421,12 @@ test('explicit keep-current recovery candidate resolves only selected planning c
  const x=evidenceFixture();let d=addMilestone(x.d,'test','Current','2027-01-05',[]);const id=d.planning!.milestones[0].id;const older=d;d=editMilestone(d,id,'Edited','2027-01-07',[]);const before=JSON.stringify(d);
  assert.equal(planningRestoreConflicts(d,older)[0].id,id);const repaired=keepCurrentPlanningCandidate(d,older,['milestone:'+id]);assert.equal(repaired.planning!.milestones[0].title,'Edited');assert.equal(JSON.stringify(d),before);assert.throws(()=>keepCurrentPlanningCandidate(d,older,['milestone:missing']));
 });
+
+import {restorePlanTemplate,restorePlanTemplateRevision,comparePlanTemplates,batchMilestoneStatus} from '../src/planning.ts';
+test('plan template restoration retains history and rejects stale conflicts',()=>{
+ const x=evidenceFixture();let d=addMilestone(x.d,'test','A','2027-01-05',[],'2027-01-01');const t=makePlanTemplate(d,'test','First');d=savePlanTemplate(d,t);const id=d.planning!.planTemplates![0].id;d=savePlanTemplate(d,{...t,name:'Second',items:[{...t.items[0],dueOffset:8}]},id);assert.equal(comparePlanTemplates(t,d.planning!.planTemplates![0].template).rows.length,1);
+ d=restorePlanTemplateRevision(d,id,0);assert.equal(d.planning!.planTemplates![0].template.name,'First');assert.equal(d.planning!.planTemplates![0].history.length,2);const removed=deletePlanTemplate(d,id);const restored=restorePlanTemplate(removed,id);assert.equal(restored.planning!.planTemplates![0].deleted,undefined);assert.throws(()=>prepareRestore(restored,removed),/計画テンプレート競合/);
+});
+test('batch milestone statuses apply atomically and preserve history',()=>{
+ const x=evidenceFixture();let d=addMilestone(x.d,'test','A','2027-01-05',[]);d=addMilestone(d,'test','B','2027-01-06',[]);const [a,b]=d.planning!.milestones;const next=batchMilestoneStatus(d,'test',[a.id,b.id],'active');assert.equal(next.planning!.milestones.filter(m=>m.status==='active').length,2);assert.equal(next.planning!.milestones[0].history?.length,1);assert.throws(()=>batchMilestoneStatus(d,'test',[a.id,'missing'],'done'));assert.equal(d.planning!.milestones[0].status,'planned');
+});
