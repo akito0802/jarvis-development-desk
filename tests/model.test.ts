@@ -415,3 +415,9 @@ test('date batch shift preserves actual work and theoretical CPM slack',()=>{
  const result=milestoneSlack(d.planning!,'test');assert.equal(result.days,7);assert.equal(result.rows.find(r=>r.id===c.id)?.slack,5);
  const shifted=shiftMilestoneDates(d,'test',[a.id,b.id],2);assert.equal(shifted.planning!.milestones[0].due,'2027-01-05');assert.equal(shifted.planning!.milestones[0].work?.actualStart,'2027-01-01');assert.equal(shifted.planning!.milestones[0].work?.overrunReason,'追加検証');assert.throws(()=>shiftMilestoneDates(d,'test',[a.id,'missing'],2));assert.equal(d.planning!.milestones[0].due,'2027-01-03');
 });
+
+import {planningRestoreConflicts,keepCurrentPlanningCandidate} from '../src/model.ts';
+test('explicit keep-current recovery candidate resolves only selected planning conflict',()=>{
+ const x=evidenceFixture();let d=addMilestone(x.d,'test','Current','2027-01-05',[]);const id=d.planning!.milestones[0].id;const older=d;d=editMilestone(d,id,'Edited','2027-01-07',[]);const before=JSON.stringify(d);
+ assert.equal(planningRestoreConflicts(d,older)[0].id,id);const repaired=keepCurrentPlanningCandidate(d,older,['milestone:'+id]);assert.equal(repaired.planning!.milestones[0].title,'Edited');assert.equal(JSON.stringify(d),before);assert.throws(()=>keepCurrentPlanningCandidate(d,older,['milestone:missing']));
+});
