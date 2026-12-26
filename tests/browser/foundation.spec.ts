@@ -274,3 +274,64 @@ test('official spec links persist, update specification status and command queue
 test('batch planned specification tasks and state filters persist',async ({page})=>{await open(page);await create(page,'Task QA');await expect(page.getByRole('heading',{name:'Task QA',exact:true})).toBeVisible();await page.locator('aside').getByRole('button',{name:/公式設定会議/}).click();await page.getByLabel('会議名',{exact:true}).fill('Task Council');await page.getByLabel('対象プロジェクト').selectOption({label:'Task QA'});await page.getByRole('button',{name:'会議を作成',exact:true}).click();await expect(page.getByText('会議を作成しました',{exact:true})).toBeVisible();await page.getByLabel('会議を選択').selectOption({label:'Task Council / Task QA'});await page.getByRole('button',{name:'基本会議テンプレートを読み込む'}).click();await page.getByRole('button',{name:'一括登録を確認'}).click();await page.getByLabel('テンプレート名').fill('Saved QA');await page.getByRole('button',{name:'テンプレートを保存',exact:true}).click();await expect(page.getByText('テンプレートを保存しました',{exact:true})).toBeVisible();page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'議題を一括登録',exact:true}).click();const card=page.locator('.topic-card').first();await card.getByRole('radio',{name:/段階的拡張/}).check();await card.getByRole('button',{name:'投票を保存',exact:true}).click();await expect(page.getByText('投票を保存しました',{exact:true})).toBeVisible();page.once('dialog',d=>d.accept());await card.getByRole('button',{name:'正式採用する'}).click();await card.getByLabel('実装タスク名').fill('Build QA');await card.getByRole('button',{name:'実装タスクを登録'}).click();await expect(card.getByLabel('タスク状態 Build QA')).toBeVisible();await page.locator('aside').getByRole('button',{name:/実装タスク/}).click();await expect(page.getByRole('heading',{name:'実装タスク管理室'})).toBeVisible();await page.getByLabel('タスク検索').fill('Build QA');const task=page.locator('.task-card');await expect(task).toHaveCount(1);await page.getByLabel('一括登録先の確定議題').selectOption({label:'Task Council / 開発方式'});await page.getByLabel('一括登録仕様ID').fill('Q018-064、Q018-065');page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'仕様タスクを一括登録',exact:true}).click();await expect(page.getByText('仕様タスクを一括登録しました',{exact:true})).toBeVisible();await page.reload();await open(page);await page.getByRole('button',{name:'仕様台帳を確認',exact:true}).click();await page.getByLabel('議題選択').selectOption('Q018');await page.getByLabel('実装状態で絞る').selectOption('planned');await expect(page.locator('.spec-row')).toHaveCount(2);await page.getByLabel('仕様証拠で絞る').selectOption('failed');await expect(page.locator('.spec-row')).toHaveCount(0);});
 
 test('specification detail distinguishes unlinked and baseline acceptance without fabricating evidence',async({page})=>{await open(page);await page.getByRole('button',{name:'仕様台帳を確認',exact:true}).click();await page.getByLabel('議題選択').selectOption('Q018');await page.getByLabel('仕様検索').fill('Q018-064');await page.getByRole('button',{name:'Q018-064の詳細'}).click();const panel=page.locator('.spec-detail');await expect(panel).toContainText('関連タスク 0件');await expect(panel).toContainText('基準SHAの受入：未記録');await panel.getByRole('button',{name:'詳細を閉じる'}).click();await expect(panel).toHaveCount(0);});
+
+test('Q018-064 two tabs reject stale draft writes and retain the other tab draft',async({page,context})=>{
+  await open(page);
+  await page.getByRole('button',{name:'＋ 新規プロジェクト',exact:true}).click();
+  await page.getByLabel('名称（必須）').fill('Shared draft');
+  await page.getByLabel('ジャンル（必須・読点で複数指定）').fill('ゲーム');
+  await page.getByRole('button',{name:'下書きを保留',exact:true}).click();
+  await expect(page.locator('.draft-recovery')).toContainText('Shared draft');
+  const other=await context.newPage();
+  await open(other);
+  await page.getByRole('button',{name:'下書きを復元',exact:true}).click();
+  await other.getByRole('button',{name:'下書きを復元',exact:true}).click();
+  await other.getByLabel('名称（必須）').fill('Winning draft');
+  await other.getByRole('button',{name:'下書きを保留',exact:true}).click();
+  await expect(other.locator('.draft-recovery')).toContainText('Winning draft');
+  await page.getByLabel('名称（必須）').fill('Stale edit');
+  await expect(page.locator('.draft-warning')).toContainText('別のタブで下書きが変更されました');
+  await page.getByRole('button',{name:'保存する',exact:true}).click();
+  await expect(page.getByRole('alert')).toContainText('確定保存を停止しました');
+  page.once('dialog',d=>d.accept());
+  await page.getByRole('button',{name:'キャンセル',exact:true}).click();
+  await expect(page.locator('.draft-recovery')).toContainText('Winning draft');
+  await expect(page.locator('.project')).toHaveCount(0);
+  await other.close();
+});
+
+test('Q018-064 final project save waits for Web Locks and rechecks the draft after acquisition',async({page,context})=>{
+  await open(page);
+  const supports=await page.evaluate(()=>!!navigator.locks);
+  test.skip(!supports,'Web Locks unavailable in this browser');
+  await page.getByRole('button',{name:'＋ 新規プロジェクト',exact:true}).click();
+  await page.getByLabel('名称（必須）').fill('Original lock draft');
+  await page.getByLabel('ジャンル（必須・読点で複数指定）').fill('ゲーム');
+  await page.getByRole('button',{name:'下書きを保留',exact:true}).click();
+  await expect(page.locator('.draft-recovery')).toContainText('Original lock draft');
+  await page.getByRole('button',{name:'下書きを復元',exact:true}).click();
+  const other=await context.newPage();
+  await open(other);
+  try{
+    await other.evaluate(()=>new Promise<void>((acquired,reject)=>{
+      void navigator.locks.request('jdd-project-drafts-v1',async()=>{
+        acquired();
+        await new Promise<void>(release=>window.addEventListener('jdd-test-release-lock',()=>release(),{once:true}));
+        const key=Object.keys(localStorage).find(k=>k.startsWith('jdd-project-draft-v1:'));
+        if(!key)throw Error('Draft fixture missing');
+        const raw=JSON.parse(localStorage.getItem(key)!);
+        raw.fields.name='External locked update';
+        localStorage.setItem(key,JSON.stringify(raw));
+      }).catch(reject);
+    }));
+    await page.getByRole('button',{name:'保存する',exact:true}).click();
+    await expect.poll(()=>page.evaluate(async()=>(await navigator.locks.query()).pending?.some(l=>l.name==='jdd-project-drafts-v1')??false)).toBe(true);
+    await expect(page.locator('.project')).toHaveCount(0);
+    await other.evaluate(()=>window.dispatchEvent(new Event('jdd-test-release-lock')));
+    await expect(page.getByRole('alert')).toContainText('確定保存を停止しました');
+    await page.reload();
+    await expect(page.locator('.draft-recovery')).toContainText('External locked update');
+    await page.getByRole('button',{name:'一覧を見る'}).click();
+    await expect(page.locator('.project')).toHaveCount(0);
+  }finally{await other.close();}
+});
