@@ -53,3 +53,23 @@ main:focus{outline:none}main:focus-visible{outline:2px solid var(--accent);outli
 .task-filters select,.recovered-originals select{max-width:100%}.spec-list small{overflow-wrap:anywhere}.release-overview details .line span{min-width:0;overflow-wrap:anywhere}@media(max-width:500px){.task-filters input,.task-filters select{min-height:44px}.task-card textarea{min-height:88px}}
 
 .spec-detail{overflow-wrap:anywhere}.spec-detail .line{align-items:flex-start}.spec-list .spec-row button{min-height:36px}.task-card .secondary{white-space:normal}@media(max-width:500px){.spec-detail .line{flex-wrap:wrap}.spec-list .spec-row button{min-height:44px}}
+
+/* Foundation 31: shared workspace surfaces and responsive planning visualization */
+main[data-room]>.panel,main[data-room]>div>.panel{box-shadow:0 4px 16px #00000009}
+main[data-room] h1{font-weight:750;letter-spacing:.01em}
+main[data-room] .eyebrow{letter-spacing:.12em}
+main[data-room] input,main[data-room] select,main[data-room] textarea{min-width:0}
+main[data-room="home"] .hero{background:linear-gradient(120deg,var(--panel),var(--side));border:1px solid var(--line);border-radius:20px;padding:clamp(16px,3vw,30px);position:relative;overflow:hidden}
+main[data-room="home"] .hero h1{margin-bottom:10px}
+main[data-room="home"] .metric{border-top:3px solid var(--accent)}
+main[data-room="home"] .metric strong{letter-spacing:-.04em}
+main[data-room] .panel progress{width:100%;accent-color:var(--accent);height:9px;border-radius:8px}
+.dependency-planner label,.milestone-planner label,.project-progress label{margin-block:10px}
+.dependency-diagram{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;margin:18px 0}
+.dependency-lane{display:grid;gap:8px;min-width:0}
+.dependency-node{display:flex;flex-direction:column;gap:6px;min-width:0;border:1px solid var(--line);border-radius:10px;padding:12px;background:var(--bg);overflow-wrap:anywhere}
+.focus-node{border:2px solid var(--accent)}
+.dependency-arrow{font-size:24px;color:var(--accent);text-align:center}
+.dependency-node button{margin:0!important;min-height:44px}
+@media(max-width:800px){main[data-room] button:not(.theme){min-height:44px}main[data-room] .dependency-diagram{grid-template-columns:minmax(0,1fr)}.dependency-arrow{transform:rotate(90deg)}.dependency-planner .line{flex-wrap:wrap}main[data-room] input:not([type=checkbox]):not([type=radio]),main[data-room] select,main[data-room] textarea{font-size:16px;min-height:44px}main[data-room] .panel button+button{margin-left:0}.bottom button{min-height:48px}main[data-room="home"] .hero{padding:16px}}
+@media(prefers-reduced-motion:reduce){.app *{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
