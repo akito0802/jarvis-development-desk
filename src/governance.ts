@@ -2,6 +2,8 @@ import {mergeRecords} from './merge.ts';
 import type {Data} from './model.ts';
 import {releaseMetrics} from './release.ts';
 import type {Release} from './release.ts';
+import {taskRows} from './meeting.ts';
+import {repoKey} from './model.ts';
 export type Revision={id:string;at:string;title:string;body:string;reason:string;approval?:{at:string;by:string;note:string}};
 export type DesignDoc={id:string;projectId:string;revisions:Revision[]};
 export type GitEvidence={id:string;releaseId:string;at:string;kind:'commit'|'pr'|'ci';url:string;note:string};
@@ -45,13 +47,23 @@ export function mergeGovernance(current:Governance|undefined,incoming:Governance
  return validateGovernance({documents:merge(a.documents,b.documents),evidence:merge(a.evidence,b.evidence),changes:merge(a.changes,b.changes)},d)
 }
 export function releaseGate(d:Data,r:Release){
- const m=releaseMetrics(d,r),e=(d.governance?.evidence??[]).filter(x=>x.releaseId===r.id);
- const checks=[{name:'採用仕様あり',ok:r.decisionIds.length>0},{name:'全対象タスクの実装報告あり',ok:m.tasks>0&&m.reported===m.tasks&&m.dependencyConflicts===0},{name:'必須テストあり・全件合格申告',ok:r.cases.some(x=>x.required)&&m.requiredPending===0},{name:'不合格・実施不能なし',ok:m.fail+m.blocked===0},{name:'未解決不具合なし',ok:m.openBugs===0&&m.historyIssues===0},{name:'コミット・PR・CIのURL登録',ok:['commit','pr','ci'].every(k=>e.some(x=>x.kind===k))}];
+ const m=releaseMetrics(d,r),e=(d.governance?.evidence??[]).filter(x=>x.releaseId===r.id),coverage=releaseEvidenceCoverage(d,r);
+ const checks=[{name:'採用仕様あり',ok:r.decisionIds.length>0},{name:'全対象タスクの実装報告あり',ok:m.tasks>0&&m.reported===m.tasks&&m.dependencyConflicts===0},{name:'必須テストあり・全件合格申告',ok:r.cases.some(x=>x.required)&&m.requiredPending===0},{name:'不合格・実施不能なし',ok:m.fail+m.blocked===0},{name:'未解決不具合なし',ok:m.openBugs===0&&m.historyIssues===0},{name:'コミット・PR・CIのURL登録',ok:['commit','pr','ci'].every(k=>e.some(x=>x.kind===k))},{name:'対象タスクごとの実装証拠・必須試験',ok:coverage.tasks.length>0&&coverage.missingImplementation===0&&coverage.missingRequiredTest===0&&coverage.incompleteRequiredTest===0},{name:'GitHub証拠のリポジトリ整合性',ok:coverage.repositoryConsistent}];
  return {checks,ready:checks.every(x=>x.ok)};
 }
 export function releaseReport(d:Data,r:Release,notesOnly=false){
  const p=d.projects.find(x=>x.id===r.projectId),g=d.governance??emptyGovernance(),m=releaseMetrics(d,r),gate=releaseGate(d,r);
+ const coverage=releaseEvidenceCoverage(d,r);
  const lines=['# '+(notesOnly?'リリースノート':'公式開発報告書')+' — '+r.name,'作品：'+(p?.name??'不明'),'出力日時：'+now(),'工程：'+r.stage,'目標：'+r.goal,'予定日：'+(r.targetDate||'未定'),'公開承認・外部検証は別途必要。','## 変更履歴',...g.changes.filter(x=>x.releaseId===r.id).map(x=>'- '+x.at+' ['+x.kind+'] '+x.text)];
- if(!notesOnly)lines.push('## 実装・品質（手動申告）','仕様 '+r.decisionIds.length+'件 / 実装報告 '+m.reported+'/'+m.tasks+' / 合格申告 '+m.pass+'/'+m.tests+' / 未実施 '+m.untested+' / 未解決不具合 '+m.openBugs,'## 参考品質ゲート',...gate.checks.map(x=>'- '+(x.ok?'充足':'未充足')+'：'+x.name),'外部CIの合否は自動確認していません。','## GitHub証拠（URL登録・未検証）',...g.evidence.filter(x=>x.releaseId===r.id).map(x=>'- '+x.kind+' '+x.url+' — '+x.note));
+ if(!notesOnly)lines.push('## 実装・品質（手動申告）','仕様 '+r.decisionIds.length+'件 / 実装報告 '+m.reported+'/'+m.tasks+' / 合格申告 '+m.pass+'/'+m.tests+' / 未実施 '+m.untested+' / 未解決不具合 '+m.openBugs,'## 参考品質ゲート',...gate.checks.map(x=>'- '+(x.ok?'充足':'未充足')+'：'+x.name),'外部CIの合否は自動確認していません。','## タスク別証拠（手動記録・未検証）',...coverage.tasks.map(t=>'- '+t.title+'：実装証拠 '+(t.implementationEvidence?'あり':'なし')+' / 必須試験 '+t.requiredPassed+'/'+t.requiredTests),'GitHubリポジトリ整合性：'+(coverage.repositoryConsistent?'一致':'未充足'),'## GitHub証拠（URL登録・未検証）',...g.evidence.filter(x=>x.releaseId===r.id).map(x=>'- '+x.kind+' '+x.url+' — '+x.note));
  return lines.join('\n')+'\n'
+}
+
+/** Manual evidence consistency only; does not query external services or attest to implementation. */
+export function releaseEvidenceCoverage(d:Data,r:Release){
+ const ids=new Set(r.taskIds),rows=taskRows(d.meetings??[]).filter(x=>ids.has(x.task.id)&&x.meeting.projectId===r.projectId);
+ const byTask=new Map<string,Release['cases']>();for(const c of r.cases){if(!c.taskId)continue;const list=byTask.get(c.taskId)??[];list.push(c);byTask.set(c.taskId,list)}
+ const tasks=rows.map(({task})=>{const cases=byTask.get(task.id)??[],required=cases.filter(c=>c.required);return {id:task.id,title:task.title,reported:task.status==='reported',implementationEvidence:(task.evidence??[]).some(e=>e.kind==='implementation'&&e.result!=='fail'),requiredTests:required.length,requiredPassed:required.filter(c=>c.runs.at(-1)?.result==='pass').length}});
+ const evidence=(d.governance?.evidence??[]).filter(e=>e.releaseId===r.id);const repos=new Set(evidence.map(e=>{const u=new URL(e.url);return repoKey('https://github.com/'+u.pathname.split('/').slice(1,3).join('/'))}).filter((x):x is string=>!!x));const expected=repoKey(d.projects.find(p=>p.id===r.projectId)?.url??'');
+ return {tasks,repository:expected,observedRepositories:[...repos],repositoryConsistent:repos.size===1&&(!expected||repos.has(expected)),missingImplementation:tasks.filter(t=>!t.implementationEvidence).length,missingRequiredTest:tasks.filter(t=>!t.requiredTests).length,incompleteRequiredTest:tasks.filter(t=>t.requiredTests>0&&t.requiredPassed!==t.requiredTests).length};
 }

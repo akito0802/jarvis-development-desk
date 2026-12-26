@@ -1,5 +1,5 @@
-// Historical verified CI #25 only. No automatic acceptance or future-run success claims.
-export const operationBaseline={sha:'02e9b9580cada97f0284b8472d97cdc6037f60a4',url:'https://github.com/akito0802/jarvis-development-desk/actions/runs/51915612231',unit:67,browser:68};
+// Historical verified CI #26 only. No automatic acceptance or future-run success claims.
+export const operationBaseline={sha:'cac47b096d90bdfe654e95886108098072e4abeb',url:'https://github.com/akito0802/jarvis-development-desk/actions/runs/51916199864',unit:72,browser:72};
 export const operationEvidence=[
   {
     "id": "home",
@@ -148,4 +148,4 @@ export const operationEvidence=[
     "remaining": "全異常系・実機未検証"
   }
 ];
-export function operationsMarkdown(){return ['# 全16管理室 操作証拠一覧','基準CI #25: '+operationBaseline.url,'対象SHA: '+operationBaseline.sha,'全135件合格。関連テストであり、全操作・受入合格ではない。',...operationEvidence.flatMap(r=>['## '+r.name,...r.tests.map(t=>'- '+t),'- 残課題：'+r.remaining])].join('\n')+'\n'}
+export function operationsMarkdown(){return ['# 全16管理室 操作証拠一覧','基準CI #26: '+operationBaseline.url,'対象SHA: '+operationBaseline.sha,'全144件合格。関連テストであり、全操作・受入合格ではない。',...operationEvidence.flatMap(r=>['## '+r.name,...r.tests.map(t=>'- '+t),'- 残課題：'+r.remaining])].join('\n')+'\n'}
