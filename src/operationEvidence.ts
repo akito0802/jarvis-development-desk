@@ -1,12 +1,13 @@
-// Historical verified CI #24 only. No automatic acceptance or future-run success claims.
-export const operationBaseline={sha:'795b1952af250b8eece8e7ac62d2e1d6f24df8bd',url:'https://github.com/akito0802/jarvis-development-desk/actions/runs/51912073976',unit:62,browser:64};
+// Historical verified CI #25 only. No automatic acceptance or future-run success claims.
+export const operationBaseline={sha:'02e9b9580cada97f0284b8472d97cdc6037f60a4',url:'https://github.com/akito0802/jarvis-development-desk/actions/runs/51915612231',unit:67,browser:68};
 export const operationEvidence=[
   {
     "id": "home",
     "name": "開発司令室",
     "tests": [
       "project create, edit, search, reload persistence, archive, trash and restore",
-      "dashboard separates historical CI from local originals and manual acceptance"
+      "dashboard separates historical CI from local originals and manual acceptance",
+      "Q018-099 completion review export records historical CI and remaining priorities"
     ],
     "remaining": "実データ集計の全項目検証は未完了"
   },
@@ -141,9 +142,10 @@ export const operationEvidence=[
     "tests": [
       "download JSON, reject invalid import, confirm restore and retain data after reload",
       "stale second tab cannot overwrite newer committed project data",
-      "Q018-069 Q018-079 rejected backup clears stale preview and cancel keeps existing project"
+      "Q018-069 Q018-079 rejected backup clears stale preview and cancel keeps existing project",
+      "Q018-066 Q018-082 Q018-085 real browser persists 20000 projects through import reload edit and export"
     ],
     "remaining": "全異常系・実機未検証"
   }
 ];
-export function operationsMarkdown(){return ['# 全16管理室 操作証拠一覧','基準CI #24: '+operationBaseline.url,'対象SHA: '+operationBaseline.sha,'全126件合格。関連テストであり、全操作・受入合格ではない。',...operationEvidence.flatMap(r=>['## '+r.name,...r.tests.map(t=>'- '+t),'- 残課題：'+r.remaining])].join('\n')+'\n'}
+export function operationsMarkdown(){return ['# 全16管理室 操作証拠一覧','基準CI #25: '+operationBaseline.url,'対象SHA: '+operationBaseline.sha,'全135件合格。関連テストであり、全操作・受入合格ではない。',...operationEvidence.flatMap(r=>['## '+r.name,...r.tests.map(t=>'- '+t),'- 残課題：'+r.remaining])].join('\n')+'\n'}

@@ -6,3 +6,7 @@ Node v22.23.5、合成20,000作品、5,048,928 bytes、各5回の中央値。JSO
 ## CI #24 再測定
 対象SHA 795b1952af250b8eece8e7ac62d2e1d6f24df8bd / https://github.com/akito0802/jarvis-development-desk/actions/runs/51912073976
 同じ20,000作品・5,048,928 bytes・Node v22.23.5・各5回中央値。JSON 42.469ms（15.1%減）、作品復元33.097ms（23.8%減）、横断検索11.245ms（35.0%減）、一覧検索5.871ms（39.3%減）、ページ抽出0.003ms（同値）。別のCI実行環境のため、改善率をコードの因果効果とは断定しない。
+
+## CI #25 再測定
+対象SHA 02e9b9580cada97f0284b8472d97cdc6037f60a4 / https://github.com/akito0802/jarvis-development-desk/actions/runs/51915612231
+Node v22.23.5、合成20,000作品。中央値 JSON49.316ms、作品復元43.207ms、横断検索18.183ms、一覧検索10.903ms、ページ抽出0.003ms。#24より遅い結果もあり、別CI環境の変動として記録し、速度向上保証はしない。実ブラウザの20,000作品取り込み・保存・再読込・編集・出力シナリオはChromium 6.3秒、WebKit 7.5秒で合格。各操作の単独時間ではない。実機未検証。

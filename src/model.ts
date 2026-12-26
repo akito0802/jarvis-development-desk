@@ -127,3 +127,6 @@ export function prepareRestore(current:Data,incoming:Data):Data{
 export async function loadRecovery():Promise<Data|null>{
  const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction('state','readonly');const req=tx.objectStore('state').get('before-restore');req.onsuccess=()=>{try{resolve(req.result===undefined?null:validateData(req.result));}catch(e){reject(e);}};req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close();tx.onabort=()=>{db.close();reject(tx.error);};});
 }
+
+/** Impact of project replacement only. Protected records are checked by prepareRestore. */
+export function restoreImpact(current:Data,incoming:Data){const old=new Map(current.projects.map(p=>[p.id,p])),next=new Map(incoming.projects.map(p=>[p.id,p]));let added=0,changed=0,unchanged=0,removed=0;for(const p of incoming.projects){const before=old.get(p.id);if(!before)added++;else if(JSON.stringify(before)!==JSON.stringify(p))changed++;else unchanged++}for(const id of old.keys())if(!next.has(id))removed++;return {added,changed,unchanged,removed}}
