@@ -43,3 +43,17 @@ export const recoveredGenreCandidates=[
   "イラスト制作",
   "キャラクターデザイン"
 ] as const;
+
+// Q002: recovered summaries, NOT verbatim official originals.
+export const recoveredPrincipleSummaries=[
+  "正式採用仕様を消失させない",
+  "採用済み・実装済み・テスト済みを区別",
+  "GitHub反映は実コミット・PR確認",
+  "開発履歴・変更理由保存",
+  "既存機能破壊防止",
+  "未確認・不具合を隠さない",
+  "外部API費用抑制",
+  "スマホ・PC対応",
+  "制作ツール独立性維持",
+  "最終決定権は先生"
+] as const;

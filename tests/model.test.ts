@@ -56,3 +56,8 @@ test('Q018-065 Q018-069 asset total 8MiB is accepted, over limit and conflicting
 
 import {latestAcceptanceIndex} from '../src/acceptance.ts';
 test('acceptance index handles 20000 records and commit-specific latest result',()=>{const sha='a'.repeat(40),other='b'.repeat(40);const records=Array.from({length:20000},(_,i)=>({id:'qa-'+i,specId:'Q018-001',at:'2026-12-26T00:00:00Z',commit:i%2?other:sha,result:i%2?'fail' as const:'pass' as const,note:'fixture',url:'https://example.org/qa'}));const d=validateData({...blank(),acceptance:records});assert.equal(latestAcceptanceIndex(d).get('Q018-001')?.id,'qa-19999');assert.equal(latestAcceptance(d,'Q018-001',sha)?.result,'pass');assert.equal(acceptanceTotals(d,other).fail,1);assert.equal(acceptanceTotals(d).pass,0);});
+
+import {pageWindow} from '../src/workspace.ts';
+import {scopedAuditMarkdown} from '../src/audit.ts';
+test('project pagination bounds DOM windows even at 20000 records',()=>{const rows=Array.from({length:20000},(_,i)=>i);assert.equal(pageWindow(rows,1).items.length,50);assert.equal(pageWindow(rows,400).items.at(-1),19999);assert.equal(pageWindow(rows,999).page,400);assert.equal(pageWindow([],5).start,0);assert.throws(()=>pageWindow(rows,1,0));});
+test('audit export isolates manual acceptance by exact commit and preserves 100 rows',()=>{let d=blank();const a='a'.repeat(40),b='b'.repeat(40);d=appendAcceptance(d,'Q018-001',a,'pass','QA','https://example.org/qa');d=appendAcceptance(d,'Q018-001',b,'fail','QA','https://example.org/qa');const out=scopedAuditMarkdown(d,a);assert.match(out,/Q018-001 \| 合格申告/);assert.match(out,/Q018-100 \| 未記録/);assert.doesNotMatch(out,/Q018-001 \| 不合格申告/);assert.throws(()=>scopedAuditMarkdown(d,'bad'));});

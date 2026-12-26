@@ -4,7 +4,7 @@ import {specs} from './specs.ts';
 export type Hit={page:string;type:string;title:string;detail:string};
 export function searchWorkspace(d:Data,query:string):Hit[]{
  const q=query.trim().normalize('NFKC').toLowerCase();if(!q)return [];const hits:Hit[]=[];
- function add(page:string,type:string,title:string,detail:string){if([title,detail,type].join(' ').normalize('NFKC').toLowerCase().includes(q))hits.push({page,type,title,detail:detail.slice(0,180)})}
+ function add(page:string,type:string,title:string,detail:string){if(hits.length<200&&[title,detail,type].join(' ').normalize('NFKC').toLowerCase().includes(q))hits.push({page,type,title,detail:detail.slice(0,180)})}
  for(const p of d.projects)add('projects','作品',p.name,p.description+' '+p.genres.join(' ')+(p.deleted?' ゴミ箱':p.archived?' アーカイブ':''));
  for(const s of specs){const k=s.id.slice(0,4),i=Number(s.id.slice(-3))-1;add('specs','正式仕様',s.id+' '+(s.name??(k==='Q003'?d.genreOriginals?.[i]:d.meetingOriginals?.[k]?.[i])??'原文未転記'),'採用済・実装未評価')}
  for(const m of d.meetings??[]){add('meeting','会議',m.title,'');for(const t of m.topics){add('meeting','議題',t.title,t.options.map(o=>o.title+' '+o.detail).join(' '));for(const task of t.tasks??[])add('tasks','実装タスク',task.title,task.version??'')}}
@@ -38,3 +38,5 @@ export function parseExistingProjects(d:Data,input:string):ReturnType<typeof cle
  if(d.projects.length+rows.length>20000)throw Error('作品登録上限を超過');const now=new Date().toISOString();return rows.map(r=>{if(!r||typeof r!=='object')throw Error('作品形式不正');const p=cleanProject({id:uid(),name:r.name,description:r.description??'',genres:r.genres,priority:r.priority,status:r.status,url:r.url??'',createdAt:now,updatedAt:now,archived:false,deleted:false});const k=repoKey(p.url),n=p.name.normalize('NFKC').toLowerCase();if(names.has(n)||(k&&seen.has(k)))throw Error('作品名またはURLが重複：'+p.name);names.add(n);if(k)seen.add(k);return p})
 }
 export function addExistingProjects(d:Data,input:string):Data{return parseExistingProjects(d,input).reduce((next,p)=>putProject(next,p),d)}
+
+export function pageWindow<T>(items:readonly T[],requested:number,size=50){if(!Number.isSafeInteger(size)||size<1||size>200)throw Error('ページサイズ不正');const totalPages=Math.max(1,Math.ceil(items.length/size)),page=Math.max(1,Math.min(totalPages,Number.isSafeInteger(requested)?requested:1));return {page,totalPages,items:items.slice((page-1)*size,page*size),start:items.length?(page-1)*size+1:0,end:Math.min(items.length,page*size)}}

@@ -13,11 +13,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Resolve patched Playwright lockfile (temporary migration)
-        run: |
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          node -e "const s=require('node:fs').readFileSync('package-lock.json','utf8'); const b=Buffer.from(s).toString('base64'); for(let i=0;i<b.length;i+=3000) console.log('JDD_LOCK:'+b.slice(i,i+3000))"
       - run: npm ci --no-audit --no-fund
+      - name: Verify lockfile remains unchanged
+        run: git diff --exit-code -- package.json package-lock.json
       - name: Dependency advisory audit (high or critical blocks release)
         shell: bash
         run: |
