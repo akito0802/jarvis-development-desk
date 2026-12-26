@@ -316,17 +316,20 @@ test('Q018-064 final project save waits for Web Locks and rechecks the draft aft
     await other.evaluate(()=>new Promise<void>((acquired,reject)=>{
       void navigator.locks.request('jdd-project-drafts-v1',async()=>{
         acquired();
-        await new Promise<void>(release=>window.addEventListener('jdd-test-release-lock',()=>release(),{once:true}));
+        await new Promise<void>(release=>window.addEventListener('jdd-test-write-lock',()=>release(),{once:true}));
         const key=Object.keys(localStorage).find(k=>k.startsWith('jdd-project-draft-v1:'));
         if(!key)throw Error('Draft fixture missing');
         const raw=JSON.parse(localStorage.getItem(key)!);
         raw.fields.name='External locked update';
         localStorage.setItem(key,JSON.stringify(raw));
+        await new Promise<void>(release=>window.addEventListener('jdd-test-release-lock',()=>release(),{once:true}));
       }).catch(reject);
     }));
     await page.getByRole('button',{name:'保存する',exact:true}).click();
     await expect.poll(()=>page.evaluate(async()=>(await navigator.locks.query()).pending?.some(l=>l.name==='jdd-project-drafts-v1')??false)).toBe(true);
     await expect(page.locator('.project')).toHaveCount(0);
+    await other.evaluate(()=>window.dispatchEvent(new Event('jdd-test-write-lock')));
+    await expect.poll(()=>page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('jdd-project-draft-v1:')&&localStorage.getItem(k)?.includes('External locked update')))).toBe(true);
     await other.evaluate(()=>window.dispatchEvent(new Event('jdd-test-release-lock')));
     await expect(page.getByRole('alert')).toContainText('確定保存を停止しました');
     await page.reload();
@@ -334,4 +337,47 @@ test('Q018-064 final project save waits for Web Locks and rechecks the draft aft
     await page.getByRole('button',{name:'一覧を見る'}).click();
     await expect(page.locator('.project')).toHaveCount(0);
   }finally{await other.close();}
+});
+
+test('command risk dashboard filters selected SHA and links exact specification with full export',async({page})=>{
+ await open(page);
+ await page.getByText('仕様・受入の要対応一覧',{exact:true}).click();
+ const panel=page.locator('.spec-risk');
+ await expect(panel).toContainText('要対応 2950/2950件');
+ await panel.getByLabel('要対応対象範囲').selectOption('Q018');
+ await expect(panel).toContainText('要対応 100/100件');
+ await expect(panel.locator('.entry-card')).toHaveCount(25);
+ await panel.getByRole('button',{name:'次の要対応ページ'}).click();
+ await expect(panel.locator('.entry-card').first()).toContainText('Q018-026');
+ const p=page.waitForEvent('download');
+ await panel.getByRole('button',{name:'対象範囲の全要対応データを出力'}).click();
+ const dl=await p;const doc=JSON.parse(await readFile((await dl.path())!,'utf8'));
+ expect(doc.items).toHaveLength(100);expect(doc.summary.needsReview).toBe(100);
+ await panel.getByRole('button',{name:'Q018-026の要対応詳細'}).click();
+ await expect(page.getByLabel('議題選択')).toHaveValue('Q018');
+ await expect(page.locator('.spec-detail')).toContainText('Q018-026');
+});
+test('initial acceptance filters select only records from the requested SHA',async({page})=>{
+ await open(page);await page.locator('aside').getByRole('button',{name:/初期計画精査/}).click();
+ await page.getByText('初期100項目の受入試験記録',{exact:true}).click();
+ await page.getByLabel('受入対象仕様').selectOption('Q018-015');
+ await page.getByLabel('対象コミットSHA').fill('a'.repeat(40));
+ await page.getByLabel('受入結果').selectOption('fail');
+ await page.getByLabel('受入試験内容・結果').fill('QA fixture only');
+ await page.getByLabel('受入証拠URL').fill('https://example.org/qa');
+ await page.getByRole('button',{name:'受入試験記録を保存',exact:true}).click();
+ await expect(page.getByText('受入試験記録を保存しました',{exact:true})).toBeVisible();
+ await page.getByLabel('監査対象コミット（任意）').fill('a'.repeat(40));
+ await page.getByLabel('初期100項目の受入状態').selectOption('fail');
+ await expect(page.locator('.spec-row')).toHaveCount(1);
+ await expect(page.locator('.spec-row')).toContainText('Q018-015');
+ await page.getByLabel('監査対象コミット（任意）').fill('b'.repeat(40));
+ await expect(page.locator('.spec-row')).toHaveCount(0);
+ await page.getByLabel('初期100項目の受入状態').selectOption('missing');
+ await expect(page.locator('.spec-row')).toHaveCount(100);
+});
+test('all sixteen workspace navigation controls are keyboard accessible and restore main focus',async({page})=>{
+ await open(page);await page.setViewportSize({width:1280,height:844});
+ const nav=page.locator('aside button');await expect(nav).toHaveCount(16);
+ for(let i=0;i<16;i++){await nav.nth(i).focus();await page.keyboard.press('Enter');await expect(nav.nth(i)).toHaveAttribute('aria-current','page');await expect(page.locator('main')).toBeFocused();await expect(page.locator('main h1')).toBeVisible();}
 });
