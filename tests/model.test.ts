@@ -397,3 +397,21 @@ test('Q018-069 project plan template shifts dates and remaps dependencies withou
  assert.throws(()=>cloneProjectPlan(d,'test','test','2027-02-01'));assert.throws(()=>applyPlanTemplate(d,'target',makePlanTemplate(d,'test','A'),'2027-02-30'));
  const template=makePlanTemplate(d,'test','A');template.items[0].prerequisites=[1];assert.throws(()=>applyPlanTemplate(d,'target',template,'2027-02-01'),/循環/);
 });
+
+import {validatePlanTemplate,savePlanTemplate,deletePlanTemplate,shiftMilestoneDates,milestoneSlack} from '../src/planning.ts';
+import {compareBackupRecords,recoveryCandidate} from '../src/model.ts';
+test('Q018-069 integrated template revisions survive full backup and reject conflicting old revision',()=>{
+ const x=evidenceFixture();let d=addMilestone(x.d,'test','A','2027-01-05',[],'2027-01-01');const t=makePlanTemplate(d,'test','T');d=savePlanTemplate(d,t);const id=d.planning!.planTemplates![0].id;
+ const edited=savePlanTemplate(d,{...t,name:'Edited'},id);assert.equal(edited.planning!.planTemplates![0].history[0].template.name,'T');
+ assert.deepEqual(recoveryCandidate(blank(),edited).planning,edited.planning);
+ assert.throws(()=>prepareRestore(d,edited),/計画テンプレート競合/);
+ assert.equal(compareBackupRecords(d,edited).find(r=>r.kind==='計画テンプレート')?.change,'変更');
+ assert.equal(deletePlanTemplate(edited,id).planning!.planTemplates![0].deleted,true);
+ assert.throws(()=>validatePlanTemplate({...t,items:[{...t.items[0],prerequisites:[0]}]}));
+});
+test('date batch shift preserves actual work and theoretical CPM slack',()=>{
+ const x=evidenceFixture();let d=addMilestone(x.d,'test','A','2027-01-03',[],'2027-01-01');d=addMilestone(d,'test','B','2027-01-07',[],'2027-01-04');d=addMilestone(d,'test','C','2027-01-02',[],'2027-01-01');
+ const [a,b,c]=d.planning!.milestones;d=setMilestoneDependencies(d,b.id,[a.id]);d=setMilestoneWork(d,a.id,{actualStart:'2027-01-01',actualHours:10,overrunReason:'追加検証'});
+ const result=milestoneSlack(d.planning!,'test');assert.equal(result.days,7);assert.equal(result.rows.find(r=>r.id===c.id)?.slack,5);
+ const shifted=shiftMilestoneDates(d,'test',[a.id,b.id],2);assert.equal(shifted.planning!.milestones[0].due,'2027-01-05');assert.equal(shifted.planning!.milestones[0].work?.actualStart,'2027-01-01');assert.equal(shifted.planning!.milestones[0].work?.overrunReason,'追加検証');assert.throws(()=>shiftMilestoneDates(d,'test',[a.id,'missing'],2));assert.equal(d.planning!.milestones[0].due,'2027-01-03');
+});
