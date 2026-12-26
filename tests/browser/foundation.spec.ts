@@ -496,3 +496,9 @@ test('cross-project plan template adds shifted milestones without changing sourc
  await page.locator('aside').getByRole('button',{name:'開発進捗',exact:true}).click();const p=page.locator('.milestone-planner');await p.getByLabel('マイルストーン対象作品').selectOption({label:'Source Plan'});await p.getByLabel('マイルストーン名').fill('Design phase');await p.getByLabel('開始日（任意）').fill('2027-01-01');await p.getByLabel('目標日').fill('2027-01-05');await p.getByRole('button',{name:'マイルストーンを登録',exact:true}).click();await expect(p).toContainText('完了申告 0/1件');
  await page.getByText('開発計画テンプレート・作品間複製',{exact:true}).click();await page.getByLabel('複製元作品',{exact:true}).selectOption({label:'Source Plan'});await page.getByLabel('計画テンプレート名').fill('Design template');await page.getByRole('button',{name:'計画テンプレートを作成'}).click();await page.getByLabel('複製先作品',{exact:true}).selectOption({label:'Target Plan'});await page.getByLabel('計画基準日').fill('2027-02-01');page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'開発計画を複製',exact:true}).click();await expect(page.getByText('開発計画を複製しました',{exact:true})).toBeVisible();await p.getByLabel('マイルストーン対象作品').selectOption({label:'Target Plan'});await expect(p).toContainText('2027-02-05');
 });
+
+test('all sixteen desktop rooms have named navigation, unique main landmark and heading',async({page})=>{
+ await open(page);
+ const nav=page.locator('aside'),names=['開発司令室','プロジェクト','公式仕様','設計資料','公式設定会議','開発進捗','実装タスク','品質保証','外部連携','AIチーム','専門管理','分析・報告','制作連携','横断検索','初期計画精査','保存・設定'];
+ for(const name of names){const button=nav.getByRole('button',{name,exact:true});await expect(button).toBeVisible();await button.click();await expect(button).toHaveAttribute('aria-current','page');await expect(page.getByRole('main')).toHaveCount(1);await expect(page.getByRole('main').getByRole('heading',{level:1})).toHaveCount(1);await expect(page.getByRole('main').getByRole('heading',{level:1})).toBeVisible()}
+});
