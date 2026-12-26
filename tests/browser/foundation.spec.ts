@@ -442,3 +442,19 @@ test('command shortcuts persist and storage audit reads saved data',async({page}
  await open(page);const p=page.locator('.command-shortcuts');await p.getByText('ショートカットのカスタマイズ',{exact:true}).click();await p.getByRole('checkbox',{name:'保存・設定',exact:true}).check();await expect(p.getByRole('button',{name:'保存・設定へ',exact:true})).toBeVisible();
  await page.reload();await open(page);await p.getByRole('button',{name:'保存・設定へ',exact:true}).click();await page.getByRole('button',{name:'保存済みデータを監査'}).click();await expect(page.getByText(/保存形式・参照・循環検査合格/)).toBeVisible();
 });
+
+test('backup generations cap at three and preview without replacing active state',async({page})=>{
+ await open(page);await settings(page);const p=page.getByRole('heading',{name:'バックアップ世代管理・容量確認'}).locator('..');
+ for(let i=0;i<4;i++){await p.getByRole('button',{name:'確定データの世代を保存',exact:true}).click();await expect(p.getByRole('button',{name:'確定データの世代を保存',exact:true})).toBeEnabled();await expect(p.getByRole('button',{name:'この世代の復元をプレビュー'})).toHaveCount(Math.min(i+1,3));}
+ await page.reload();await open(page);await settings(page);await p.getByRole('button',{name:'世代一覧を読み込む'}).click();await expect(p.getByRole('button',{name:'この世代の復元をプレビュー'})).toHaveCount(3);
+ await p.getByRole('button',{name:'この世代の復元をプレビュー'}).first().click();await expect(page.getByRole('heading',{name:'復元プレビュー',exact:true})).toBeVisible();await page.getByRole('button',{name:'取消',exact:true}).click();await expect(page.getByRole('heading',{name:'復元プレビュー',exact:true})).toHaveCount(0);
+});
+test('network filters and layout have accessible controls at mobile width',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await open(page);await page.getByRole('button',{name:'管理室メニュー',exact:true}).click();await page.locator('aside').getByRole('button',{name:'公式仕様',exact:true}).click();await page.getByText('独立仕様依存関係の管理',{exact:true}).click();const p=page.locator('.dependency-planner');
+ await p.getByText('全体ネットワーク表示',{exact:true}).click();await p.getByLabel('配置方式',{exact:true}).selectOption('depth');await p.getByLabel('議題別表示',{exact:true}).selectOption('Q018');await p.getByRole('checkbox',{name:'選択仕様の関連経路を強調'}).check();await expect(p.locator('canvas')).toBeVisible();await expect(p.getByRole('checkbox',{name:'選択仕様の関連経路を強調'})).toBeChecked();
+});
+test('milestone work compares declared effort and persists after reload',async({page})=>{
+ await open(page);await create(page,'Work QA');await expect(page.getByRole('heading',{name:'Work QA',exact:true})).toBeVisible();await page.locator('aside').getByRole('button',{name:'開発進捗',exact:true}).click();const p=page.locator('.milestone-planner');
+ await p.getByLabel('マイルストーン対象作品').selectOption({label:'Work QA'});await p.getByLabel('マイルストーン名').fill('Effort');await p.getByLabel('開始日（任意）').fill('2027-01-01');await p.getByLabel('目標日').fill('2027-01-05');await p.getByRole('button',{name:'マイルストーンを登録',exact:true}).click();
+ await p.getByText('進捗率・計画実績比較',{exact:true}).click();await p.getByLabel('進捗率（%）',{exact:true}).fill('40');await p.getByLabel('予定工数（時間）',{exact:true}).fill('10');await p.getByLabel('実績工数（時間）',{exact:true}).fill('12');await p.getByRole('button',{name:'計画・実績を保存'}).click();await expect(p).toContainText('工数差 2 時間');await expect(p).toContainText('進捗申告 40%');
+});
