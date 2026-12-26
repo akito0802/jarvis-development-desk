@@ -395,3 +395,22 @@ test('project progress dashboard selects registered project without fabricated p
  await expect(page.getByRole('heading',{name:'プロジェクト別進捗分析'})).toBeVisible();
  await expect(page.getByRole('heading',{name:'開発操作履歴（最新50件）'})).toBeVisible();
 });
+
+test('independent dependency graph rejects cycle and survives reload',async({page})=>{
+ await open(page);await page.locator('aside').getByRole('button',{name:'公式仕様',exact:true}).click();
+ await page.getByText('独立仕様依存関係の管理',{exact:true}).click();const panel=page.locator('.dependency-planner');
+ await panel.getByLabel('依存元仕様ID').fill('Q018-001');await panel.getByLabel('前提仕様ID').fill('Q018-002');
+ await panel.getByRole('button',{name:'仕様依存を登録',exact:true}).click();await expect(page.getByText('仕様依存を登録しました',{exact:true})).toBeVisible();
+ await expect(panel.getByRole('group',{name:'選択仕様の直接依存図'})).toContainText('Q018-002');
+ await panel.getByLabel('依存元仕様ID').fill('Q018-002');await panel.getByLabel('前提仕様ID').fill('Q018-001');await panel.getByRole('button',{name:'仕様依存を登録',exact:true}).click();
+ await expect(panel.getByRole('alert')).toContainText('循環');await expect(panel).toContainText('登録済み依存関係 1件');
+ await page.reload();await open(page);await page.locator('aside').getByRole('button',{name:'公式仕様',exact:true}).click();await page.getByText('独立仕様依存関係の管理',{exact:true}).click();
+ await expect(panel).toContainText('登録済み依存関係 1件');
+});
+test('project milestone registers and persists completion claim',async({page})=>{
+ await open(page);await create(page,'Milestone QA');await expect(page.getByRole('heading',{name:'Milestone QA',exact:true})).toBeVisible();await page.locator('aside').getByRole('button',{name:'開発進捗',exact:true}).click();
+ const panel=page.locator('.milestone-planner');await panel.getByLabel('マイルストーン対象作品').selectOption({label:'Milestone QA'});await panel.getByLabel('マイルストーン名').fill('Release review');await panel.getByLabel('目標日').fill('2027-01-31');await panel.getByLabel('マイルストーン関連仕様ID（任意）').fill('Q018-001');
+ await panel.getByRole('button',{name:'マイルストーンを登録',exact:true}).click();await expect(page.getByText('マイルストーンを登録しました',{exact:true})).toBeVisible();
+ await panel.getByLabel('マイルストーン状態：Release review').selectOption('done');await expect(panel).toContainText('完了申告 1/1件');
+ await page.reload();await open(page);await page.locator('aside').getByRole('button',{name:'開発進捗',exact:true}).click();await panel.getByLabel('マイルストーン対象作品').selectOption({label:'Milestone QA'});await expect(panel).toContainText('完了申告 1/1件');
+});
