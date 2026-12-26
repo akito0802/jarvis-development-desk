@@ -105,3 +105,19 @@ export function summarizeMilestoneWork(rows:readonly Milestone[],today:string){
  return {count:active.length,done:active.filter(m=>m.status==='done').length,progressRecorded:progress.length,meanProgress:progress.length?progress.reduce((n,m)=>n+m.work!.progress!,0)/progress.length:null,plannedHours:compared.reduce((n,m)=>n+m.work!.plannedHours!,0),actualHours:compared.reduce((n,m)=>n+m.work!.actualHours!,0),compared:compared.length,overBudget:compared.filter(m=>m.work!.actualHours!>m.work!.plannedHours!).length,overdue:active.filter(m=>m.status!=='done'&&m.due<today).length,lateFinish:active.filter(m=>!!m.work?.actualEnd&&m.work.actualEnd>m.due).length};
 }
 export function milestoneProgressHistory(m:Milestone){return (m.history??[]).filter(h=>h.work?.progress!==undefined).map(h=>({at:h.at,progress:h.work!.progress!}));}
+
+export type PlanTemplate={name:string;items:{title:string;startOffset?:number;dueOffset:number;specIds:string[];plannedHours?:number;prerequisites:number[]}[]};
+const dayMS=86400000;
+function dateValue(s:string){if(!/^\d{4}-\d{2}-\d{2}$/.test(s)||!Number.isFinite(Date.parse(s))||new Date(s).toISOString().slice(0,10)!==s)throw Error('基準日不正');return Date.parse(s)}
+export function makePlanTemplate(d:Data,projectId:string,name:string):PlanTemplate{
+ const rows=(d.planning?.milestones??[]).filter(m=>m.projectId===projectId&&!m.deleted);if(!rows.length||rows.length>200)throw Error('テンプレート対象は1〜200件');const anchor=Math.min(...rows.map(m=>dateValue(m.start??m.due))),idx=new Map(rows.map((m,i)=>[m.id,i]));
+ return {name:str(name,100),items:rows.map(m=>({title:m.title,...(m.start?{startOffset:(dateValue(m.start)-anchor)/dayMS}:{}),dueOffset:(dateValue(m.due)-anchor)/dayMS,specIds:[...m.specIds],...(m.work?.plannedHours!==undefined?{plannedHours:m.work.plannedHours}:{}),prerequisites:(m.dependsOn??[]).map(id=>{const i=idx.get(id);if(i===undefined)throw Error('前提マイルストーンなし');return i})}))};
+}
+export function applyPlanTemplate(d:Data,projectId:string,input:unknown,anchor:string):Data{
+ if(!d.projects.some(p=>p.id===projectId&&!p.archived&&!p.deleted))throw Error('複製先作品不正');
+ const raw=obj(input);str(raw.name,100);const rows=list(raw.items,200);if(!rows.length)throw Error('テンプレート空');const base=dateValue(anchor),ids=rows.map(()=>crypto.randomUUID()),p=d.planning??emptyPlanning();
+ function date(offset:unknown){if(typeof offset!=='number'||!Number.isSafeInteger(offset)||offset<0||offset>36500)throw Error('日程オフセット不正');return new Date(base+offset*dayMS).toISOString().slice(0,10)}
+ const milestones=rows.map((item,i)=>{const x=obj(item),prerequisites=list(x.prerequisites,200).map(v=>{if(typeof v!=='number'||!Number.isSafeInteger(v)||v<0||v>=ids.length||v===i)throw Error('テンプレート前提不正');return ids[v]});return {id:ids[i],projectId,title:str(x.title,200),due:date(x.dueOffset),...(x.startOffset!==undefined?{start:date(x.startOffset)}:{}),status:'planned' as const,specIds:list(x.specIds,2950).map(v=>str(v,30)),dependsOn:prerequisites,...(x.plannedHours!==undefined?{work:validateWork({plannedHours:x.plannedHours})}:{})}});
+ return set(d,{...p,milestones:[...p.milestones,...milestones]});
+}
+export function cloneProjectPlan(d:Data,source:string,target:string,anchor:string){if(source===target)throw Error('同一作品への複製はテンプレート適用を利用してください');return applyPlanTemplate(d,target,makePlanTemplate(d,source,'作品間計画複製'),anchor)}
