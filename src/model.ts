@@ -134,3 +134,10 @@ export async function loadRecovery():Promise<Data|null>{
 
 /** Impact of project replacement only. Protected records are checked by prepareRestore. */
 export function restoreImpact(current:Data,incoming:Data){const old=new Map(current.projects.map(p=>[p.id,p])),next=new Map(incoming.projects.map(p=>[p.id,p]));let added=0,changed=0,unchanged=0,removed=0;for(const p of incoming.projects){const before=old.get(p.id);if(!before)added++;else if(JSON.stringify(before)!==JSON.stringify(p))changed++;else unchanged++}for(const id of old.keys())if(!next.has(id))removed++;return {added,changed,unchanged,removed}}
+
+export function backupDetail(current:Data,incoming:Data){
+ const effective=prepareRestore(current,incoming);
+ const diff=<T extends {id:string}>(before:T[],after:T[])=>{const old=new Map(before.map(x=>[x.id,x])),next=new Map(after.map(x=>[x.id,x]));let added=0,changed=0,removed=0,unchanged=0;for(const x of after){const prev=old.get(x.id);if(!prev)added++;else if(JSON.stringify(prev)!==JSON.stringify(x))changed++;else unchanged++}for(const id of old.keys())if(!next.has(id))removed++;return {added,changed,removed,unchanged}};
+ return [{name:'作品',...diff(current.projects,effective.projects)},{name:'会議',...diff(current.meetings??[],effective.meetings??[])},{name:'正式バージョン',...diff(current.releases??[],effective.releases??[])},{name:'仕様依存',...diff(current.planning?.edges??[],effective.planning?.edges??[])},{name:'マイルストーン（削除記録含む）',...diff(current.planning?.milestones??[],effective.planning?.milestones??[])},{name:'受入記録',...diff(current.acceptance??[],effective.acceptance??[])}];
+}
+export function auditStoredData(input:unknown){try{const d=validateData(input);return {ok:true,message:'保存形式・参照・循環検査合格（外部証拠・正式受入は未検証）',projects:d.projects.length,edges:d.planning?.edges.length??0,milestones:d.planning?.milestones.length??0}}catch(e){return {ok:false,message:String(e),projects:0,edges:0,milestones:0}}}
