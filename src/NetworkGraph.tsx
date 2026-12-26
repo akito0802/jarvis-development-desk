@@ -1,0 +1,15 @@
+import React from 'react';
+import type {Planning} from './planning';
+import {specs} from './specs';
+const W=1100,H=760;
+const points=new Map(specs.map((s,i)=>[s.id,{x:15+(i%65)*16.5,y:15+Math.floor(i/65)*16.1}]));
+export default function NetworkGraph({planning,focus,onFocus}:{planning:Planning;focus:string;onFocus:(id:string)=>void}){
+ const canvas=React.useRef<HTMLCanvasElement>(null),viewport=React.useRef<HTMLDivElement>(null);
+ const [zoom,setZoom]=React.useState(1),[onlyLinked,setOnlyLinked]=React.useState(false);
+ const connected=React.useMemo(()=>new Set(planning.edges.flatMap(e=>[e.from,e.to])),[planning]);
+ React.useEffect(()=>{const c=canvas.current,ctx=c?.getContext('2d');if(!ctx)return;ctx.clearRect(0,0,W,H);ctx.strokeStyle='#7297bd';ctx.globalAlpha=.28;ctx.lineWidth=.7;ctx.beginPath();for(const e of planning.edges){const a=points.get(e.from)!,b=points.get(e.to)!;ctx.moveTo(b.x,b.y);ctx.lineTo(a.x,a.y)}ctx.stroke();ctx.globalAlpha=1;
+ for(const [id,p] of points){if(onlyLinked&&!connected.has(id)&&id!==focus)continue;ctx.fillStyle=id===focus?'#f59e0b':connected.has(id)?'#4288bd':'#93a3b5';ctx.beginPath();ctx.arc(p.x,p.y,id===focus?6:connected.has(id)?3.4:1.8,0,Math.PI*2);ctx.fill()}},[planning,focus,onlyLinked,connected]);
+ function move(x:number,y:number){viewport.current?.scrollBy({left:x,top:y,behavior:'auto'})}
+ function select(e:React.MouseEvent<HTMLCanvasElement>){const rect=e.currentTarget.getBoundingClientRect(),x=(e.clientX-rect.left)*W/rect.width,y=(e.clientY-rect.top)*H/rect.height;let nearest='',distance=8;for(const [id,p] of points){if(onlyLinked&&!connected.has(id)&&id!==focus)continue;const d=Math.hypot(p.x-x,p.y-y);if(d<distance){nearest=id;distance=d}}if(nearest)onFocus(nearest)}
+ return <section className="network-panel"><h3>全仕様ネットワーク</h3><p>全2,950仕様・登録済み{planning.edges.length}辺。ID順配置、橙色は選択中。接続線は方向を省略し、前提の向きは直接依存図で確認できます。</p><div className="toolbar"><button className="secondary" disabled={zoom<=.5} onClick={()=>setZoom(z=>Math.max(.5,z-.25))}>縮小</button><span>{Math.round(zoom*100)}%</span><button className="secondary" disabled={zoom>=3} onClick={()=>setZoom(z=>Math.min(3,z+.25))}>拡大</button><button className="secondary" onClick={()=>{setZoom(1);viewport.current?.scrollTo(0,0)}}>表示を戻す</button></div><label className="dependency"><input type="checkbox" checked={onlyLinked} onChange={e=>setOnlyLinked(e.target.checked)}/>接続仕様のみ表示</label><div className="toolbar"><button className="secondary" aria-label="グラフを左へ移動" onClick={()=>move(-180,0)}>←</button><button className="secondary" aria-label="グラフを右へ移動" onClick={()=>move(180,0)}>→</button><button className="secondary" aria-label="グラフを上へ移動" onClick={()=>move(0,-180)}>↑</button><button className="secondary" aria-label="グラフを下へ移動" onClick={()=>move(0,180)}>↓</button></div><div ref={viewport} className="network-viewport" tabIndex={0} aria-label="依存ネットワーク表示領域"><canvas ref={canvas} width={W} height={H} style={{width:W*zoom,height:H*zoom}} onClick={select} role="img" aria-label="正式仕様ネットワーク。キーボードでの仕様選択は依存元仕様ID入力欄を使用してください。"/></div><p>表示対象 {onlyLinked?connected.size+(connected.has(focus)?0:1):specs.length}件。個別詳細はID入力・追跡一覧でも選択できます。</p></section>
+}
