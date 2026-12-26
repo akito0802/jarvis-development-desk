@@ -484,3 +484,15 @@ test('named search presets and optional virtual results preserve search access',
  await page.getByLabel('横断検索キーワード').fill('Q018');await page.getByLabel('検索対象管理室',{exact:true}).selectOption('specs');await page.getByText('複数検索プリセット',{exact:true}).click();await page.getByLabel('プリセット名').fill('Initial');await page.getByRole('button',{name:'名前付き条件を保存'}).click();await expect(page.getByText('Initial',{exact:true})).toBeVisible();
  await page.getByLabel('横断検索キーワード').fill('other');await page.getByRole('button',{name:'適用',exact:true}).click();await expect(page.getByLabel('横断検索キーワード')).toHaveValue('Q018');await page.getByRole('checkbox',{name:'省描画スクロール（固定行・最大8件描画）'}).check();await expect(page.locator('.virtual-hit')).toHaveCount(8);
 });
+
+test('command widget settings reorder and hide without losing project access',async({page})=>{
+ await open(page);const p=page.locator('.command-widgets');await p.getByText('司令室ウィジェット配置・表示設定',{exact:true}).click();await p.getByRole('button',{name:'開発実績を上へ',exact:true}).click();await expect(p.locator('.work-dashboard')).toBeVisible();
+ await p.getByRole('checkbox',{name:'開発実績',exact:true}).uncheck();await expect(p.locator('.work-dashboard')).toHaveCount(0);await page.reload();await open(page);await expect(p.locator('.work-dashboard')).toHaveCount(0);
+ await p.getByText('司令室ウィジェット配置・表示設定',{exact:true}).click();await p.getByRole('button',{name:'初期配置に戻す',exact:true}).click();await expect(p.locator('.work-dashboard')).toBeVisible();
+});
+test('cross-project plan template adds shifted milestones without changing source',async({page})=>{
+ await open(page);await create(page,'Source Plan');await expect(page.getByRole('heading',{name:'Source Plan',exact:true})).toBeVisible();
+ await page.locator('aside').getByRole('button',{name:'開発司令室',exact:true}).click();await create(page,'Target Plan');await expect(page.getByRole('heading',{name:'Target Plan',exact:true})).toBeVisible();
+ await page.locator('aside').getByRole('button',{name:'開発進捗',exact:true}).click();const p=page.locator('.milestone-planner');await p.getByLabel('マイルストーン対象作品').selectOption({label:'Source Plan'});await p.getByLabel('マイルストーン名').fill('Design phase');await p.getByLabel('開始日（任意）').fill('2027-01-01');await p.getByLabel('目標日').fill('2027-01-05');await p.getByRole('button',{name:'マイルストーンを登録',exact:true}).click();await expect(p).toContainText('完了申告 0/1件');
+ await page.getByText('開発計画テンプレート・作品間複製',{exact:true}).click();await page.getByLabel('複製元作品',{exact:true}).selectOption({label:'Source Plan'});await page.getByLabel('計画テンプレート名').fill('Design template');await page.getByRole('button',{name:'計画テンプレートを作成'}).click();await page.getByLabel('複製先作品',{exact:true}).selectOption({label:'Target Plan'});await page.getByLabel('計画基準日').fill('2027-02-01');page.once('dialog',d=>d.accept());await page.getByRole('button',{name:'開発計画を複製',exact:true}).click();await expect(page.getByText('開発計画を複製しました',{exact:true})).toBeVisible();await p.getByLabel('マイルストーン対象作品').selectOption({label:'Target Plan'});await expect(p).toContainText('2027-02-05');
+});
