@@ -3,12 +3,19 @@ import {specs} from './specs.ts';
 import {mergeRecords} from './merge.ts';
 const officialIds=new Set(specs.map(s=>s.id));
 export type SpecEdge={id:string;from:string;to:string;revision?:number};
-export type MilestoneChange={at:string;action:'edit'|'status'|'delete';title:string;due:string;status:'planned'|'active'|'done';start?:string;releaseId?:string;specIds:string[];dependsOn?:string[]};
-export type Milestone={id:string;projectId:string;title:string;due:string;status:'planned'|'active'|'done';specIds:string[];start?:string;releaseId?:string;deleted?:boolean;history?:MilestoneChange[];dependsOn?:string[]};
+export type WorkMetrics={progress?:number;plannedHours?:number;actualHours?:number;actualStart?:string;actualEnd?:string};
+export type MilestoneChange={at:string;action:'edit'|'status'|'delete';title:string;due:string;status:'planned'|'active'|'done';start?:string;releaseId?:string;specIds:string[];dependsOn?:string[];work?:WorkMetrics};
+export type Milestone={id:string;projectId:string;title:string;due:string;status:'planned'|'active'|'done';specIds:string[];start?:string;releaseId?:string;deleted?:boolean;history?:MilestoneChange[];dependsOn?:string[];work?:WorkMetrics};
 export type Planning={edges:SpecEdge[];milestones:Milestone[];removedEdges?:string[];removedRevisions?:Record<string,number>};
 const obj=(x:unknown)=>{if(!x||typeof x!=='object'||Array.isArray(x))throw Error('計画データ形式不正');return x as Record<string,unknown>};
 const str=(x:unknown,max:number)=>{if(typeof x!=='string'||!x.trim()||x.length>max)throw Error('計画入力不正');return x.trim()};
 const list=(x:unknown,max:number)=>{if(!Array.isArray(x)||x.length>max)throw Error('計画件数上限');return x as unknown[]};
+function validateWork(input:unknown):WorkMetrics{
+ const x=obj(input),work:WorkMetrics={};
+ for(const key of ['progress','plannedHours','actualHours'] as const){const v=x[key];if(v===undefined)continue;if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>(key==='progress'?100:1000000))throw Error('工数・進捗値不正');work[key]=v}
+ for(const key of ['actualStart','actualEnd'] as const){if(x[key]===undefined)continue;const v=str(x[key],10);if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v)throw Error('実績日不正');work[key]=v}
+ if(work.actualEnd&&(!work.actualStart||work.actualStart>work.actualEnd))throw Error('実績日の順序不正');return work
+}
 export function validatePlanning(input:unknown,projects:readonly {id:string}[],releases:readonly {id:string;projectId:string}[]=[]):Planning{
  const raw=obj(input),projectIds=new Set(projects.map(p=>p.id)),seen=new Set<string>(),degree=new Map<string,number>(),out=new Map<string,string[]>();
  const removedEdges=raw.removedEdges===undefined?undefined:list(raw.removedEdges,20000).map(v=>{const id=str(v,61),[from,to,...rest]=id.split(':');if(rest.length||!officialIds.has(from)||!officialIds.has(to)||from===to)throw Error('解除済み仕様依存ID不正');return id});
@@ -30,8 +37,8 @@ export function validatePlanning(input:unknown,projects:readonly {id:string}[],r
  if(x.deleted!==undefined&&typeof x.deleted!=='boolean')throw Error('削除状態不正');
  const history=x.history===undefined?undefined:list(x.history,200).map(v=>{const h=obj(v),at=str(h.at,40),action=h.action,oldTitle=str(h.title,200),oldDue=str(h.due,10),oldStatus=h.status,oldStart=h.start===undefined?undefined:str(h.start,10),oldRelease=h.releaseId===undefined?undefined:str(h.releaseId,100),oldSpecs=list(h.specIds,2950).map(v=>str(v,30));
  if(!Number.isFinite(Date.parse(at))||(action!=='edit'&&action!=='status'&&action!=='delete')||(oldStatus!=='planned'&&oldStatus!=='active'&&oldStatus!=='done')||!/^\d{4}-\d{2}-\d{2}$/.test(oldDue)||!Number.isFinite(Date.parse(oldDue))||new Date(oldDue).toISOString().slice(0,10)!==oldDue||new Set(oldSpecs).size!==oldSpecs.length||oldSpecs.some(id=>!officialIds.has(id))||oldStart&&(!/^\d{4}-\d{2}-\d{2}$/.test(oldStart)||!Number.isFinite(Date.parse(oldStart))||new Date(oldStart).toISOString().slice(0,10)!==oldStart||oldStart>oldDue))throw Error('マイルストーン履歴不正');
- const oldDeps=h.dependsOn===undefined?undefined:list(h.dependsOn,1000).map(v=>str(v,100));if(oldDeps&&new Set(oldDeps).size!==oldDeps.length)throw Error('履歴依存重複');return {at,action,title:oldTitle,due:oldDue,status:oldStatus,specIds:oldSpecs,...(oldStart?{start:oldStart}:{}),...(oldRelease?{releaseId:oldRelease}:{}),...(oldDeps?{dependsOn:oldDeps}:{})} as MilestoneChange});
- return {id,projectId,title,due,status,specIds,...(start?{start}:{}),...(releaseId?{releaseId}:{}),...(x.deleted?{deleted:true}:{}),...(history?{history}:{}),...(dependsOn?{dependsOn}:{})} as Milestone});
+ const oldDeps=h.dependsOn===undefined?undefined:list(h.dependsOn,1000).map(v=>str(v,100));if(oldDeps&&new Set(oldDeps).size!==oldDeps.length)throw Error('履歴依存重複');return {at,action,title:oldTitle,due:oldDue,status:oldStatus,specIds:oldSpecs,...(oldStart?{start:oldStart}:{}),...(oldRelease?{releaseId:oldRelease}:{}),...(oldDeps?{dependsOn:oldDeps}:{}),...(h.work!==undefined?{work:validateWork(h.work)}:{})} as MilestoneChange});
+ return {id,projectId,title,due,status,specIds,...(start?{start}:{}),...(releaseId?{releaseId}:{}),...(x.deleted?{deleted:true}:{}),...(history?{history}:{}),...(dependsOn?{dependsOn}:{}),...(x.work!==undefined?{work:validateWork(x.work)}:{})} as Milestone});
  const byId=new Map(milestones.map(m=>[m.id,m])),degrees=new Map<string,number>(),children=new Map<string,string[]>();
  for(const m of milestones.filter(m=>!m.deleted)){degrees.set(m.id,m.dependsOn?.length??0);for(const id of m.dependsOn??[]){const dep=byId.get(id);if(!dep||dep.deleted||dep.projectId!==m.projectId)throw Error('マイルストーン依存先不正');const next=children.get(id)??[];next.push(m.id);children.set(id,next)}}
  const ready=[...degrees].filter(([,n])=>n===0).map(([id])=>id);for(let i=0;i<ready.length;i++)for(const id of children.get(ready[i])??[]){degrees.set(id,degrees.get(id)!-1);if(!degrees.get(id))ready.push(id)}if(ready.length!==degrees.size)throw Error('マイルストーン依存循環');
@@ -54,7 +61,7 @@ export function graphNeighbors(p:Planning,id:string){return {requires:p.edges.fi
 
 function changeMilestone(d:Data,id:string,action:MilestoneChange['action'],fn:(m:Milestone)=>Milestone){
  const p=d.planning??emptyPlanning(),old=p.milestones.find(m=>m.id===id&&!m.deleted);if(!old)throw Error('マイルストーンなし');
- const {title,due,status,specIds,start,releaseId,dependsOn}=old;const history=[...(old.history??[]),{at:new Date().toISOString(),action,title,due,status,specIds,...(start?{start}:{}),...(releaseId?{releaseId}:{}),...(dependsOn?{dependsOn}:{})}];
+ const {title,due,status,specIds,start,releaseId,dependsOn,work}=old;const history=[...(old.history??[]),{at:new Date().toISOString(),action,title,due,status,specIds,...(start?{start}:{}),...(releaseId?{releaseId}:{}),...(dependsOn?{dependsOn}:{}),...(work?{work}:{})}];
  if(history.length>200)throw Error('履歴上限200件');
  return set(d,{...p,milestones:p.milestones.map(m=>m.id===id?{...fn(m),history}:m)});
 }
@@ -84,4 +91,10 @@ export function milestoneCriticalPath(p:Planning,projectId:string){
  const end=[...score].sort((a,b)=>b[1]-a[1])[0],path:string[]=[];if(end)for(let id:string|undefined=end[0];id;id=prev.get(id))path.unshift(id);
  const conflicts=rows.flatMap(m=>(m.dependsOn??[]).filter(id=>!!m.start&&byId.get(id)!.due>=m.start).map(id=>({id:m.id,dependencyId:id})));
  return {path:missing?[]:path,days:missing?null:end?.[1]??0,missing,conflicts};
+}
+
+export function setMilestoneWork(d:Data,id:string,work:WorkMetrics){return changeMilestone(d,id,'edit',m=>({...m,work:validateWork(work)}))}
+export function compareMilestoneWork(m:Milestone){const w=m.work??{},days=(a:string,b:string)=>(Date.parse(b)-Date.parse(a))/86400000+1;
+ const plannedDays=m.start?days(m.start,m.due):null,actualDays=w.actualStart&&w.actualEnd?days(w.actualStart,w.actualEnd):null;
+ return {plannedDays,actualDays,dayDelta:plannedDays!==null&&actualDays!==null?actualDays-plannedDays:null,hourDelta:w.plannedHours!==undefined&&w.actualHours!==undefined?w.actualHours-w.plannedHours:null,finishDelta:w.actualEnd?(Date.parse(w.actualEnd)-Date.parse(m.due))/86400000:null};
 }
