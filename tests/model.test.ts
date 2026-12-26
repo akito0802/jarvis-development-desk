@@ -273,3 +273,31 @@ test('project progress counts unique linked specifications and separates label f
  d=setTaskStatus(d,x.mid,x.tid,x.taskId,'reported');const p=projectProgressRows(d,'test');
  assert.equal(p.total,1);assert.equal(p.reported,1);assert.equal(p.linkedSpecs,2);assert.equal(p.labels[0].label,'v0.1.0');assert.equal(p.releases.length,(d.releases??[]).filter(r=>r.projectId==='test').length);assert.throws(()=>projectProgressRows(d,'missing'));
 });
+
+import {addSpecEdge,removeSpecEdge,addMilestone,setMilestoneStatus,graphNeighbors,validatePlanning} from '../src/planning.ts';
+test('independent graph rejects self, duplicate, unknown and transitive cyclic references without mutation',()=>{
+ let d=addSpecEdge(blank(),'Q018-001','Q018-002');d=addSpecEdge(d,'Q018-002','Q018-003');const before=JSON.stringify(d);
+ for(const [from,to] of [['Q018-001','Q018-001'],['Q018-001','Q018-002'],['Q018-001','Q999-001'],['Q018-003','Q018-001']])assert.throws(()=>addSpecEdge(d,from,to));
+ assert.equal(JSON.stringify(d),before);assert.equal(graphNeighbors(d.planning!,'Q018-002').requires[0].to,'Q018-003');assert.equal(graphNeighbors(d.planning!,'Q018-002').requiredBy[0].from,'Q018-001');
+ assert.equal(removeSpecEdge(d,d.planning!.edges[0].id).planning!.edges.length,1);
+});
+test('Q018-065 planning data round trips and old backups preserve planning',()=>{
+ const x=evidenceFixture();let d=addSpecEdge(x.d,'Q018-001','Q018-002');d=addMilestone(d,'test','QA milestone','2027-01-31',['Q018-001']);const mid=d.planning!.milestones[0].id;d=setMilestoneStatus(d,mid,'done');
+ const parsed=validateData(JSON.parse(JSON.stringify(d)));assert.deepEqual(parsed.planning,d.planning);
+ assert.deepEqual(prepareRestore(d,x.d).planning,d.planning);
+ const pkg=projectPackage(d,'test');assert.equal(pkg.planning!.edges.length,0);assert.equal(pkg.planning!.milestones.length,1);assert.equal(restoreProjectPackage(blank(),pkg).planning!.milestones[0].status,'done');
+});
+test('Q018-069 independently acyclic backups reject combined dependency cycle',()=>{
+ const a=addSpecEdge(blank(),'Q018-001','Q018-002'),b=addSpecEdge(blank(),'Q018-002','Q018-001');
+ assert.throws(()=>prepareRestore(a,b),/循環/);assert.equal(a.planning!.edges.length,1);
+});
+test('milestone rejects unknown project, invalid date, duplicate specs and conflicting restored status',()=>{
+ const x=evidenceFixture();assert.throws(()=>addMilestone(x.d,'missing','QA','2027-01-31',[]));assert.throws(()=>addMilestone(x.d,'test','QA','2027-02-30',[]));assert.throws(()=>addMilestone(x.d,'test','QA','2027-01-31',['Q018-001','Q018-001']));
+ const d=addMilestone(x.d,'test','QA','2027-01-31',[]),other=setMilestoneStatus(d,d.planning!.milestones[0].id,'active');
+ assert.throws(()=>prepareRestore(d,other),/マイルストーン競合/);
+ assert.throws(()=>validatePlanning({edges:[],milestones:d.planning!.milestones},[]));
+});
+test('Q018-065 full catalogue chain validates iteratively with 2949 edges',()=>{
+ const ids=specs.map(s=>s.id);const edges=ids.slice(1).map((from,i)=>({id:from+':'+ids[i],from,to:ids[i]}));assert.equal(validatePlanning({edges,milestones:[]},[]).edges.length,2949);
+ const from=ids[0],to=ids.at(-1)!;assert.throws(()=>validatePlanning({edges:[...edges,{id:from+':'+to,from,to}],milestones:[]},[]),/循環/);
+});
