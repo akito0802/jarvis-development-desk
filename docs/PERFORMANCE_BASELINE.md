@@ -33,3 +33,7 @@ c81ef37e6cd02d3b4e89a47abef8cdc3ec8fbc3e / https://github.com/akito0802/jarvis-d
 ## CI #35（ブラウザ2件不合格）
 57ad6c7361512fd6a05720e549f805b653084536 / https://github.com/akito0802/jarvis-development-desk/actions/runs/51939451258
 JSON39.231ms、復元37.074ms、横断検索11.377ms、一覧5.975ms、抽出0.002ms。20,000作品耐久 Chromium5.6秒/WebKit8.0秒は合格。環境差あり。全CI合格ではない。
+
+## CI #36
+b05bf41dff2f9d085d420616eba173cba7078c24 / https://github.com/akito0802/jarvis-development-desk/actions/runs/51944093346
+JSON36.419ms、復元31.817ms、横断検索10.175ms、一覧5.299ms、抽出0.002ms。20,000作品耐久 Chromium5.3秒/WebKit8.4秒。環境差あり。

@@ -51,3 +51,5 @@ main:focus{outline:none}main:focus-visible{outline:2px solid var(--accent);outli
 .task-card details textarea{width:100%;min-height:80px}.task-card details p{overflow-wrap:anywhere}.release-overview .status-grid .line span{min-width:0;overflow-wrap:anywhere}.release-overview .status-grid .line strong{flex-shrink:0}@media(max-width:500px){.task-card details button{min-height:44px}.release-overview details button{margin-block:4px}}
 
 .task-filters select,.recovered-originals select{max-width:100%}.spec-list small{overflow-wrap:anywhere}.release-overview details .line span{min-width:0;overflow-wrap:anywhere}@media(max-width:500px){.task-filters input,.task-filters select{min-height:44px}.task-card textarea{min-height:88px}}
+
+.spec-detail{overflow-wrap:anywhere}.spec-detail .line{align-items:flex-start}.spec-list .spec-row button{min-height:36px}.task-card .secondary{white-space:normal}@media(max-width:500px){.spec-detail .line{flex-wrap:wrap}.spec-list .spec-row button{min-height:44px}}

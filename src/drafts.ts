@@ -18,3 +18,6 @@ export function readDrafts(storage:DraftStorage){const rows:{draft:StoredDraft;r
 export function saveDraft(storage:DraftStorage,draft:StoredDraft,expected:string|null){const valid=validateDraft(draft),key=DRAFT_PREFIX+valid.id;const current=storage.getItem(key);if(current!==expected)throw Error('別のタブで下書きが変更されました');if(current===null){const list=readDrafts(storage);if(list.rows.length+list.invalid>=MAX_DRAFTS)throw Error('下書きは最大20件です。不要な下書きを整理してください')}const raw=JSON.stringify(valid);storage.setItem(key,raw);if(storage.getItem(key)!==raw)throw Error('下書き保存後に競合を検出しました');return raw}
 export function removeDraft(storage:DraftStorage,id:string,expected:string){const key=DRAFT_PREFIX+id;if(storage.getItem(key)!==expected)throw Error('下書きが変更されたため削除しません');storage.removeItem(key)}
 export function draftConflict(d:Data,draft:StoredDraft){if(!draft.base)return false;const current=d.projects.find(p=>p.id===draft.base!.id);return !current||current.deleted||JSON.stringify(cleanProject(current))!==JSON.stringify(draft.base)}
+
+export type DraftLockManager={request<T>(name:string,callback:()=>T|Promise<T>):Promise<T>};
+export function withDraftLock<T>(manager:DraftLockManager|undefined,operation:()=>T|Promise<T>):Promise<T>{return manager?manager.request('jdd-project-drafts-v1',operation):Promise.resolve().then(operation)}
