@@ -22,7 +22,7 @@
     "@types/react-dom": "18.3.0",
     "typescript": "5.8.3",
     "vite": "6.4.6",
-    "@playwright/test": "1.51.1",
+    "@playwright/test": "1.55.1",
     "@resvg/resvg-js": "2.6.2"
   }
 }

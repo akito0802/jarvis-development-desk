@@ -13,20 +13,30 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Resolve patched Playwright lockfile (temporary migration)
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          node -e "const s=require('node:fs').readFileSync('package-lock.json','utf8'); const b=Buffer.from(s).toString('base64'); for(let i=0;i<b.length;i+=3000) console.log('JDD_LOCK:'+b.slice(i,i+3000))"
       - run: npm ci --no-audit --no-fund
-      - name: Dependency advisory audit (report only, not a security clearance)
+      - name: Dependency advisory audit (high or critical blocks release)
         shell: bash
         run: |
           set +e
-          npm audit --json > dependency-audit.json
+          npm audit --audit-level=high --json > dependency-audit.json
           result=$?
           echo "JDD_NPM_AUDIT_EXIT=$result"
           node -e "const a=require('./dependency-audit.json'); console.log('JDD_NPM_AUDIT_SUMMARY='+JSON.stringify(a.metadata?.vulnerabilities??{error:a.error?.code??'unavailable'}))"
+          echo "JDD_AUDIT_EXIT=$result" >> "$GITHUB_ENV"
           exit 0
       - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:browser
+      - name: Enforce dependency audit gate
+        if: always()
+        run: |
+          test "${JDD_AUDIT_EXIT:-missing}" = 0
+          node -e "const a=require('./dependency-audit.json'); const v=a.metadata?.vulnerabilities; if(!v||a.error||v.high!==0||v.critical!==0) process.exit(1)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -35,5 +45,6 @@ jobs:
             playwright-report/
             test-results/
             dependency-audit.json
+            package-lock.json
           if-no-files-found: ignore
           retention-days: 7
