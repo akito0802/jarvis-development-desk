@@ -370,3 +370,22 @@ test('Q018-069 milestone work preserves zero and missing distinctly, rejects inv
  d=setMilestoneWork(d,id,{progress:60,plannedHours:10,actualHours:12});assert.equal(d.planning!.milestones[0].history?.at(-1)?.work?.progress,0);
  assert.deepEqual(restoreProjectPackage(blank(),projectPackage(d,'test')).planning,d.planning);
 });
+
+import {restoreMilestone,summarizeMilestoneWork,milestoneProgressHistory} from '../src/planning.ts';
+import {backupRecordDiff,recoveryDiagnostics} from '../src/model.ts';
+test('Q018-069 deleted milestone restoration retains history and rejects archived project',()=>{
+ const x=evidenceFixture();let d=addMilestone(x.d,'test','Restore QA','2027-01-05',[],'2027-01-01');const id=d.planning!.milestones[0].id;
+ d=deleteMilestone(d,id);assert.throws(()=>restoreMilestone({...d,projects:d.projects.map(p=>({...p,archived:true}))},id));
+ const restored=restoreMilestone(d,id);assert.equal(restored.planning!.milestones[0].deleted,undefined);assert.equal(restored.planning!.milestones[0].history?.at(-1)?.action,'restore');assert.throws(()=>restoreMilestone(restored,id));
+ assert.throws(()=>prepareRestore(restored,d),/マイルストーン競合/);
+});
+test('work aggregate distinguishes missing and zero, excludes deleted, and reports overruns',()=>{
+ const x=evidenceFixture();let d=addMilestone(x.d,'test','A','2027-01-05',[],'2027-01-01');d=addMilestone(d,'test','B','2027-01-05',[]);d=addMilestone(d,'test','C','2027-01-05',[]);
+ const [a,b,c]=d.planning!.milestones;d=setMilestoneWork(d,a.id,{progress:0,plannedHours:10,actualHours:12});d=setMilestoneWork(d,a.id,{progress:50,plannedHours:10,actualHours:12});d=setMilestoneWork(d,b.id,{progress:0,actualHours:100});d=deleteMilestone(d,c.id);
+ const t=summarizeMilestoneWork(d.planning!.milestones,'2027-01-06');assert.equal(t.count,2);assert.equal(t.meanProgress,25);assert.equal(t.compared,1);assert.equal(t.actualHours,12);assert.equal(t.overBudget,1);assert.equal(t.overdue,2);assert.equal(milestoneProgressHistory(d.planning!.milestones[0])[0].progress,0);
+});
+test('record-level recovery differences and conflict diagnostics do not mutate source',()=>{
+ const x=evidenceFixture(),a=addMilestone(x.d,'test','QA','2027-01-05',[]),id=a.planning!.milestones[0].id,b=deleteMilestone(a,id);const before=JSON.stringify(a);
+ assert.equal(recoveryDiagnostics(a,b).ok,false);assert.equal(JSON.stringify(a),before);
+ const next={...x.d,projects:x.d.projects.map(p=>({...p,name:'Renamed'}))};assert.ok(backupRecordDiff(x.d,next).some(x=>x.kind==='作品'&&x.fields.includes('name')));
+});
