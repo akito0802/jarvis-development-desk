@@ -1,13 +1,14 @@
 import {validateData,prepareRestore,record,cleanProject,putProject,repoKey,uid} from './model.ts';
 import type {Data} from './model.ts';
 import {specs} from './specs.ts';
+import {recoveredOriginals} from './originals/recovered-q002-q011.ts';
 export type Hit={page:string;type:string;title:string;detail:string};
 export const searchScopes=[['','全管理室'],['projects','プロジェクト'],['specs','公式仕様'],['meeting','公式設定会議'],['tasks','実装タスク'],['versions','開発進捗'],['quality','品質保証'],['documents','設計資料'],['integrations','外部連携'],['team','AIチーム'],['special','専門管理'],['creative','制作連携'],['audit','受入試験記録'],['home','操作履歴']] as const;
 const normal=(s:string)=>s.normalize('NFKC').toLowerCase();
 function* workspaceRecords(d:Data,scope:string):Generator<Hit>{
  const allows=(p:string)=>!scope||scope===p;
  if(allows('projects'))for(const p of d.projects)yield {page:'projects',type:'作品',title:p.name,detail:p.description+' '+p.genres.join(' ')+(p.deleted?' ゴミ箱':p.archived?' アーカイブ':'')};
- if(allows('specs'))for(const s of specs){const k=s.id.slice(0,4),i=Number(s.id.slice(-3))-1;yield {page:'specs',type:'正式仕様',title:s.id+' '+(s.name??(k==='Q003'?d.genreOriginals?.[i]:d.meetingOriginals?.[k]?.[i])??'原文未転記'),detail:'採用済・実装未評価'}}
+ if(allows('specs'))for(const s of specs){const k=s.id.slice(0,4),i=Number(s.id.slice(-3))-1;yield {page:'specs',type:'正式仕様',title:s.id+' '+(s.name??(k==='Q003'?d.genreOriginals?.[i]:d.meetingOriginals?.[k]?.[i])??recoveredOriginals[k]?.[i]??'原文未転記'),detail:'採用済・実装未評価'}}
  if(allows('meeting')||allows('tasks'))for(const m of d.meetings??[]){if(allows('meeting'))yield {page:'meeting',type:'会議',title:m.title,detail:''};for(const t of m.topics){if(allows('meeting'))yield {page:'meeting',type:'議題',title:t.title,detail:t.options.map(o=>o.title+' '+o.detail).join(' ')};if(allows('tasks'))for(const task of t.tasks??[])yield {page:'tasks',type:'実装タスク',title:task.title,detail:task.version??''}}}
  if(allows('versions')||allows('quality'))for(const r of d.releases??[]){if(allows('versions'))yield {page:'versions',type:'バージョン',title:r.name,detail:r.goal};if(allows('quality')){for(const c of r.cases)yield {page:'quality',type:'テスト',title:c.title,detail:c.expected};for(const b of r.bugs)yield {page:'quality',type:'不具合',title:b.title,detail:b.history.map(x=>x.note).join(' ')}}}
  if(allows('documents'))for(const doc of d.governance?.documents??[])for(const v of doc.revisions)yield {page:'documents',type:'設計資料',title:v.title,detail:v.body};
