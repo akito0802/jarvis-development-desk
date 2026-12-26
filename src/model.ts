@@ -138,7 +138,7 @@ export function restoreImpact(current:Data,incoming:Data){const old=new Map(curr
 export function backupDetail(current:Data,incoming:Data){
  const effective=prepareRestore(current,incoming);
  const diff=<T extends {id:string}>(before:T[],after:T[])=>{const old=new Map(before.map(x=>[x.id,x])),next=new Map(after.map(x=>[x.id,x]));let added=0,changed=0,removed=0,unchanged=0;for(const x of after){const prev=old.get(x.id);if(!prev)added++;else if(JSON.stringify(prev)!==JSON.stringify(x))changed++;else unchanged++}for(const id of old.keys())if(!next.has(id))removed++;return {added,changed,removed,unchanged}};
- return [{name:'作品',...diff(current.projects,effective.projects)},{name:'会議',...diff(current.meetings??[],effective.meetings??[])},{name:'正式バージョン',...diff(current.releases??[],effective.releases??[])},{name:'仕様依存',...diff(current.planning?.edges??[],effective.planning?.edges??[])},{name:'マイルストーン（削除記録含む）',...diff(current.planning?.milestones??[],effective.planning?.milestones??[])},{name:'受入記録',...diff(current.acceptance??[],effective.acceptance??[])}];
+ return [{name:'作品',...diff(current.projects,effective.projects)},{name:'会議',...diff(current.meetings??[],effective.meetings??[])},{name:'正式バージョン',...diff(current.releases??[],effective.releases??[])},{name:'仕様依存',...diff(current.planning?.edges??[],effective.planning?.edges??[])},{name:'マイルストーン（削除記録含む）',...diff(current.planning?.milestones??[],effective.planning?.milestones??[])},{name:'受入記録',...diff(current.acceptance??[],effective.acceptance??[])},{name:'計画テンプレート',...diff(current.planning?.planTemplates??[],effective.planning?.planTemplates??[])}];
 }
 export function auditStoredData(input:unknown){try{const d=validateData(input);return {ok:true,message:'保存形式・参照・循環検査合格（外部証拠・正式受入は未検証）',projects:d.projects.length,edges:d.planning?.edges.length??0,milestones:d.planning?.milestones.length??0}}catch(e){return {ok:false,message:String(e),projects:0,edges:0,milestones:0}}}
 
@@ -161,3 +161,11 @@ export function compareBackupRecords(current:Data,effective:Data){
 export function recoveryDiagnostics(current:Data,incoming:Data){try{return {ok:true,changes:backupRecordDiff(current,incoming),error:''}}catch(e){return {ok:false,changes:[],error:String(e)}}}
 
 export function recoveryCandidate(current:Data,incoming:Data){return prepareRestore(current,incoming)}
+
+export function planningRestoreConflicts(current:Data,incoming:Data){const out:{kind:'milestone'|'template';id:string;name:string}[]=[];const compare=<T extends {id:string}>(kind:'milestone'|'template',a:T[],b:T[],name:(x:T)=>string)=>{const map=new Map(a.map(x=>[x.id,x]));for(const x of b){const old=map.get(x.id);if(old&&JSON.stringify(old)!==JSON.stringify(x))out.push({kind,id:x.id,name:name(old)})}};compare('milestone',current.planning?.milestones??[],incoming.planning?.milestones??[],m=>m.title);compare('template',current.planning?.planTemplates??[],incoming.planning?.planTemplates??[],t=>t.template.name);return out}
+export function keepCurrentPlanningCandidate(current:Data,incoming:Data,selected:string[]):Data{const valid=validateData(incoming),conflicts=planningRestoreConflicts(current,valid),allowed=new Set(conflicts.map(x=>x.kind+':'+x.id));if(!selected.length||new Set(selected).size!==selected.length||selected.some(x=>!allowed.has(x)))throw Error('競合選択不正');const p=valid.planning;if(!p)throw Error('計画データなし');const keep=new Set(selected);const adjusted={...valid,planning:{...p,milestones:p.milestones.filter(x=>!keep.has('milestone:'+x.id)),...(p.planTemplates?{planTemplates:p.planTemplates.filter(x=>!keep.has('template:'+x.id))}:{})}};
+ // Replace with the current version before validation, to retain references from incoming records.
+ adjusted.planning.milestones=[...adjusted.planning.milestones,...(current.planning?.milestones??[]).filter(x=>keep.has('milestone:'+x.id))];
+ if(p.planTemplates)adjusted.planning.planTemplates=[...(adjusted.planning.planTemplates??[]),...(current.planning?.planTemplates??[]).filter(x=>keep.has('template:'+x.id))];
+ return prepareRestore(current,adjusted);
+}
