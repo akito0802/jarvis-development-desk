@@ -25,7 +25,7 @@ export function projectPackage(d:Data,pid:string):Data{
  return validateData({schema:1,projects:[p],history:[],meetings,releases,governance:{documents:(g?.documents??[]).filter(x=>x.projectId===pid),evidence:(g?.evidence??[]).filter(x=>ids.has(x.releaseId)),changes:(g?.changes??[]).filter(x=>ids.has(x.releaseId))},operations:{missions,agents,departments:(o?.departments??[]).filter(x=>agents.some(a=>a.departmentId===x.id))},specialty:{modules,assets,entries:(s?.entries??[]).filter(e=>modules.some(m=>m.id===e.moduleId)),uses:(s?.uses??[]).filter(u=>u.projectId===pid&&assets.some(a=>a.id===u.assetId))}})
 }
 export function restoreProjectPackage(current:Data,input:unknown):Data{
- const incoming=validateData(input);if(incoming.projects.length!==1||incoming.genreOriginals||incoming.meetingOriginals||incoming.templates?.length||incoming.history.length)throw Error('作品単位のバックアップ形式が必要');
+ const incoming=validateData(input);if(incoming.projects.length!==1||incoming.genreOriginals||incoming.meetingOriginals||incoming.templates?.length||incoming.acceptance?.length||incoming.history.length)throw Error('作品単位のバックアップ形式が必要');
  const p=incoming.projects[0],existing=current.projects.find(x=>x.id===p.id);
  if(existing&&JSON.stringify(existing)!==JSON.stringify(p))throw Error('作品情報が競合しています。上書きしません');
  if(!existing&&current.projects.some(x=>repoKey(p.url)&&repoKey(p.url)===repoKey(x.url)))throw Error('リポジトリ登録が重複');

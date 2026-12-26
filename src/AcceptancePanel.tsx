@@ -1,0 +1,13 @@
+import React from 'react';
+import type {Data} from './model';
+import {record} from './model';
+import {specs} from './specs';
+import {appendAcceptance,latestAcceptance,acceptanceTotals} from './acceptance';
+import type {Acceptance} from './acceptance';
+type Props={data:Data;busy:boolean;commit:(d:Data,n:string)=>Promise<boolean>;initial?:string;scope?:string};
+export const resultLabel={pass:'合格申告',fail:'不合格申告',blocked:'実施不能申告'};
+export default function AcceptancePanel({data,busy,commit,initial='Q018-001',scope}:Props){
+ const [sid,setSid]=React.useState(initial),[sha,setSha]=React.useState(''),[result,setResult]=React.useState<Acceptance['result']>('pass'),[note,setNote]=React.useState(''),[url,setUrl]=React.useState(''),[err,setErr]=React.useState('');
+ const rows=specs.filter(s=>!scope||s.id.startsWith(scope));const selected=rows.find(s=>s.id===sid);const totals=acceptanceTotals(data);const history=(data.acceptance??[]).filter(x=>x.specId===sid).slice().reverse();const latest=latestAcceptance(data,sid);
+ return <section className="panel acceptance-panel"><h2>仕様別受入試験記録</h2><p className="muted">手動申告のみ。実測CI・責任者承認ではありません。対象コミットと証拠URLを必須とし、過去の結果を保持します。原文が未登録の場合はID枠への記録です。</p><p>初期100項目：記録あり {totals.recorded}/100 · 合格申告 {totals.pass} · 不合格申告 {totals.fail} · 実施不能 {totals.blocked}</p><label>受入対象仕様<select aria-label="受入対象仕様" value={sid} onChange={e=>setSid(e.target.value)}>{rows.map(s=><option key={s.id} value={s.id}>{s.id} {s.name??'原文未転記'}</option>)}</select></label><p>最新：{latest?resultLabel[latest.result]:'未記録'}</p><label>対象コミットSHA<input maxLength={40} value={sha} onChange={e=>setSha(e.target.value)}/></label><label>受入結果<select aria-label="受入結果" value={result} onChange={e=>setResult(e.target.value as Acceptance['result'])}>{Object.entries(resultLabel).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><label>受入試験内容・結果<textarea maxLength={2000} value={note} onChange={e=>setNote(e.target.value)}/></label><label>受入証拠URL<input type="url" maxLength={2048} value={url} onChange={e=>setUrl(e.target.value)}/></label><button disabled={busy||!selected||!note.trim()||!url.trim()||!/^[a-f0-9]{40}$/i.test(sha)} onClick={async()=>{try{setErr('');if(await commit(record(appendAcceptance(data,sid,sha,result,note,url),'受入試験記録',sid),'受入試験記録を保存しました')){setNote('');setUrl('')}}catch(e){setErr(String(e))}}}>受入試験記録を保存</button><details><summary>受入履歴（{history.length}件）</summary>{history.map(x=><article className="entry-card" key={x.id}><p>{resultLabel[x.result]} / {x.at}</p><p>{x.note}</p><small>{x.commit}</small><p><a href={x.url} target="_blank" rel="noopener noreferrer">登録証拠（外部未検証）</a></p></article>)}</details>{err&&<p role="alert">{err}</p>}</section>
+}
