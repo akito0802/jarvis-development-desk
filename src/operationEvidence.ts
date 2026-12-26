@@ -1,11 +1,12 @@
-// Historical verified CI #23 only. No automatic acceptance or future-run success claims.
-export const operationBaseline={sha:'d037e8374bea5b5f705298718c7cf1f6ec0e0158',url:'https://github.com/akito0802/jarvis-development-desk/actions/runs/51908585649',unit:54,browser:58};
+// Historical verified CI #24 only. No automatic acceptance or future-run success claims.
+export const operationBaseline={sha:'795b1952af250b8eece8e7ac62d2e1d6f24df8bd',url:'https://github.com/akito0802/jarvis-development-desk/actions/runs/51912073976',unit:62,browser:64};
 export const operationEvidence=[
   {
     "id": "home",
     "name": "開発司令室",
     "tests": [
-      "project create, edit, search, reload persistence, archive, trash and restore"
+      "project create, edit, search, reload persistence, archive, trash and restore",
+      "dashboard separates historical CI from local originals and manual acceptance"
     ],
     "remaining": "実データ集計の全項目検証は未完了"
   },
@@ -14,7 +15,8 @@ export const operationEvidence=[
     "name": "プロジェクト",
     "tests": [
       "project create, edit, search, reload persistence, archive, trash and restore",
-      "project list paginates persisted data and filters across every page"
+      "project list paginates persisted data and filters across every page",
+      "project edit cancellation and delete cancellation retain original record"
     ],
     "remaining": "大量データ実機速度未測定"
   },
@@ -25,7 +27,8 @@ export const operationEvidence=[
       "official ledger preserves adopted counts and indicates untranscribed specifications",
       "genre original registration with user confirmation and read-only persistence",
       "meeting original registration and restore protection",
-      "Q018-020 partial genre recovery stays separate and incomplete input is rejected"
+      "Q018-020 partial genre recovery stays separate and incomplete input is rejected",
+      "Q003 conflicting candidate positions are visible without registering originals"
     ],
     "remaining": "正式原文1330件未登録"
   },
@@ -143,4 +146,4 @@ export const operationEvidence=[
     "remaining": "全異常系・実機未検証"
   }
 ];
-export function operationsMarkdown(){return ['# 全16管理室 操作証拠一覧','基準CI #23: '+operationBaseline.url,'対象SHA: '+operationBaseline.sha,'全112件合格。関連テストであり、全操作・受入合格ではない。',...operationEvidence.flatMap(r=>['## '+r.name,...r.tests.map(t=>'- '+t),'- 残課題：'+r.remaining])].join('\n')+'\n'}
+export function operationsMarkdown(){return ['# 全16管理室 操作証拠一覧','基準CI #24: '+operationBaseline.url,'対象SHA: '+operationBaseline.sha,'全126件合格。関連テストであり、全操作・受入合格ではない。',...operationEvidence.flatMap(r=>['## '+r.name,...r.tests.map(t=>'- '+t),'- 残課題：'+r.remaining])].join('\n')+'\n'}

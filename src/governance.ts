@@ -46,7 +46,7 @@ export function mergeGovernance(current:Governance|undefined,incoming:Governance
 }
 export function releaseGate(d:Data,r:Release){
  const m=releaseMetrics(d,r),e=(d.governance?.evidence??[]).filter(x=>x.releaseId===r.id);
- const checks=[{name:'採用仕様あり',ok:r.decisionIds.length>0},{name:'全対象タスクの実装報告あり',ok:m.tasks>0&&m.reported===m.tasks},{name:'必須テストあり・全件合格申告',ok:r.cases.some(x=>x.required)&&m.requiredPending===0},{name:'不合格・実施不能なし',ok:m.fail+m.blocked===0},{name:'未解決不具合なし',ok:m.openBugs===0},{name:'コミット・PR・CIのURL登録',ok:['commit','pr','ci'].every(k=>e.some(x=>x.kind===k))}];
+ const checks=[{name:'採用仕様あり',ok:r.decisionIds.length>0},{name:'全対象タスクの実装報告あり',ok:m.tasks>0&&m.reported===m.tasks&&m.dependencyConflicts===0},{name:'必須テストあり・全件合格申告',ok:r.cases.some(x=>x.required)&&m.requiredPending===0},{name:'不合格・実施不能なし',ok:m.fail+m.blocked===0},{name:'未解決不具合なし',ok:m.openBugs===0},{name:'コミット・PR・CIのURL登録',ok:['commit','pr','ci'].every(k=>e.some(x=>x.kind===k))}];
  return {checks,ready:checks.every(x=>x.ok)};
 }
 export function releaseReport(d:Data,r:Release,notesOnly=false){
