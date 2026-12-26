@@ -1,0 +1,141 @@
+// Historical verified CI #21 only. No automatic acceptance or future-run success claims.
+export const operationBaseline={sha:'ff8ffe144e3543d4566f869405962476816a370f',url:'https://github.com/akito0802/jarvis-development-desk/actions/runs/51907459114',unit:29,browser:48};
+export const operationEvidence=[
+  {
+    "id": "home",
+    "name": "開発司令室",
+    "tests": [
+      "project create, edit, search, reload persistence, archive, trash and restore"
+    ],
+    "remaining": "実データ集計の全項目検証は未完了"
+  },
+  {
+    "id": "projects",
+    "name": "プロジェクト",
+    "tests": [
+      "project create, edit, search, reload persistence, archive, trash and restore",
+      "project list paginates persisted data and filters across every page"
+    ],
+    "remaining": "大量データ実機速度未測定"
+  },
+  {
+    "id": "specs",
+    "name": "公式仕様",
+    "tests": [
+      "official ledger preserves adopted counts and indicates untranscribed specifications",
+      "genre original registration with user confirmation and read-only persistence",
+      "meeting original registration and restore protection"
+    ],
+    "remaining": "正式原文1330件未登録"
+  },
+  {
+    "id": "documents",
+    "name": "設計資料",
+    "tests": [
+      "design room revision and approval history persists, release evidence and report export"
+    ],
+    "remaining": "本人認証なし"
+  },
+  {
+    "id": "meeting",
+    "name": "公式設定会議",
+    "tests": [
+      "official meeting creation, vote, adoption, revision, export and reload",
+      "meeting batch template, nested number and safe specification exports"
+    ],
+    "remaining": "全分岐網羅未完了"
+  },
+  {
+    "id": "versions",
+    "name": "開発進捗",
+    "tests": [
+      "version roadmap and quality room preserve test and defect history"
+    ],
+    "remaining": "公開承認・自動公開なし"
+  },
+  {
+    "id": "tasks",
+    "name": "実装タスク",
+    "tests": [
+      "task board filters, version plan, evidence and template persistence"
+    ],
+    "remaining": "全依存関係組み合わせ未網羅"
+  },
+  {
+    "id": "quality",
+    "name": "品質保証",
+    "tests": [
+      "version roadmap and quality room preserve test and defect history",
+      "design room revision and approval history persists, release evidence and report export"
+    ],
+    "remaining": "手動申告・外部自動検証との区別"
+  },
+  {
+    "id": "integrations",
+    "name": "外部連携",
+    "tests": [
+      "AI role registry and analysis with mocked read-only GitHub repository request"
+    ],
+    "remaining": "APIは模擬応答、実通信未保証"
+  },
+  {
+    "id": "team",
+    "name": "AIチーム",
+    "tests": [
+      "AI role registry and analysis with mocked read-only GitHub repository request"
+    ],
+    "remaining": "自律実行なし"
+  },
+  {
+    "id": "special",
+    "name": "専門管理",
+    "tests": [
+      "specialty game and academic template entries and shared asset references survive reload"
+    ],
+    "remaining": "全80ジャンル実装前"
+  },
+  {
+    "id": "analysis",
+    "name": "分析・報告",
+    "tests": [
+      "AI role registry and analysis with mocked read-only GitHub repository request"
+    ],
+    "remaining": "全集計項目の境界未網羅"
+  },
+  {
+    "id": "creative",
+    "name": "制作連携",
+    "tests": [
+      "specialty game and academic template entries and shared asset references survive reload",
+      "asset file round trip through actual browser storage and project backup"
+    ],
+    "remaining": "素材容量制限・同期なし"
+  },
+  {
+    "id": "search",
+    "name": "横断検索",
+    "tests": [
+      "workspace search and scoped backup export"
+    ],
+    "remaining": "実機速度未測定"
+  },
+  {
+    "id": "audit",
+    "name": "初期計画精査",
+    "tests": [
+      "audit status filters and report export preserve 100 item records",
+      "audit exact commit filtering and export distinguish unrecorded results"
+    ],
+    "remaining": "100項目の正式受入未完了"
+  },
+  {
+    "id": "settings",
+    "name": "保存・設定",
+    "tests": [
+      "download JSON, reject invalid import, confirm restore and retain data after reload",
+      "stale second tab cannot overwrite newer committed project data"
+    ],
+    "remaining": "全異常系・実機未検証"
+  }
+];
+export function operationsMarkdown(){return ['# 全16管理室 操作証拠一覧','基準CI #21: '+operationBaseline.url,'対象SHA: '+operationBaseline.sha,'全77件合格。関連テストであり、全操作・受入合格ではない。',...operationEvidence.flatMap(r=>['## '+r.name,...r.tests.map(t=>'- '+t),'- 残課題：'+r.remaining])].join('\n')+'\n'}

@@ -1,0 +1,76 @@
+# 全16管理室 操作証拠一覧
+
+基準CI #21 https://github.com/akito0802/jarvis-development-desk/actions/runs/51907459114
+対象SHA ff8ffe144e3543d4566f869405962476816a370f。29単体＋48ブラウザ全合格。各行は実際のブラウザテスト名（両ブラウザ）。網羅試験や個別正式受入ではない。
+
+## 開発司令室
+- project create, edit, search, reload persistence, archive, trash and restore
+- 残課題：実データ集計の全項目検証は未完了
+
+## プロジェクト
+- project create, edit, search, reload persistence, archive, trash and restore
+- project list paginates persisted data and filters across every page
+- 残課題：大量データ実機速度未測定
+
+## 公式仕様
+- official ledger preserves adopted counts and indicates untranscribed specifications
+- genre original registration with user confirmation and read-only persistence
+- meeting original registration and restore protection
+- 残課題：正式原文1330件未登録
+
+## 設計資料
+- design room revision and approval history persists, release evidence and report export
+- 残課題：本人認証なし
+
+## 公式設定会議
+- official meeting creation, vote, adoption, revision, export and reload
+- meeting batch template, nested number and safe specification exports
+- 残課題：全分岐網羅未完了
+
+## 開発進捗
+- version roadmap and quality room preserve test and defect history
+- 残課題：公開承認・自動公開なし
+
+## 実装タスク
+- task board filters, version plan, evidence and template persistence
+- 残課題：全依存関係組み合わせ未網羅
+
+## 品質保証
+- version roadmap and quality room preserve test and defect history
+- design room revision and approval history persists, release evidence and report export
+- 残課題：手動申告・外部自動検証との区別
+
+## 外部連携
+- AI role registry and analysis with mocked read-only GitHub repository request
+- 残課題：APIは模擬応答、実通信未保証
+
+## AIチーム
+- AI role registry and analysis with mocked read-only GitHub repository request
+- 残課題：自律実行なし
+
+## 専門管理
+- specialty game and academic template entries and shared asset references survive reload
+- 残課題：全80ジャンル実装前
+
+## 分析・報告
+- AI role registry and analysis with mocked read-only GitHub repository request
+- 残課題：全集計項目の境界未網羅
+
+## 制作連携
+- specialty game and academic template entries and shared asset references survive reload
+- asset file round trip through actual browser storage and project backup
+- 残課題：素材容量制限・同期なし
+
+## 横断検索
+- workspace search and scoped backup export
+- 残課題：実機速度未測定
+
+## 初期計画精査
+- audit status filters and report export preserve 100 item records
+- audit exact commit filtering and export distinguish unrecorded results
+- 残課題：100項目の正式受入未完了
+
+## 保存・設定
+- download JSON, reject invalid import, confirm restore and retain data after reload
+- stale second tab cannot overwrite newer committed project data
+- 残課題：全異常系・実機未検証

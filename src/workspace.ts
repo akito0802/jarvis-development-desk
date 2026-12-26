@@ -2,33 +2,42 @@ import {validateData,prepareRestore,record,cleanProject,putProject,repoKey,uid} 
 import type {Data} from './model.ts';
 import {specs} from './specs.ts';
 export type Hit={page:string;type:string;title:string;detail:string};
-export function searchWorkspace(d:Data,query:string):Hit[]{
- const q=query.trim().normalize('NFKC').toLowerCase();if(!q)return [];const hits:Hit[]=[];
- function add(page:string,type:string,title:string,detail:string){if(hits.length<200&&[title,detail,type].join(' ').normalize('NFKC').toLowerCase().includes(q))hits.push({page,type,title,detail:detail.slice(0,180)})}
- for(const p of d.projects)add('projects','作品',p.name,p.description+' '+p.genres.join(' ')+(p.deleted?' ゴミ箱':p.archived?' アーカイブ':''));
- for(const s of specs){const k=s.id.slice(0,4),i=Number(s.id.slice(-3))-1;add('specs','正式仕様',s.id+' '+(s.name??(k==='Q003'?d.genreOriginals?.[i]:d.meetingOriginals?.[k]?.[i])??'原文未転記'),'採用済・実装未評価')}
- for(const m of d.meetings??[]){add('meeting','会議',m.title,'');for(const t of m.topics){add('meeting','議題',t.title,t.options.map(o=>o.title+' '+o.detail).join(' '));for(const task of t.tasks??[])add('tasks','実装タスク',task.title,task.version??'')}}
- for(const r of d.releases??[]){add('versions','バージョン',r.name,r.goal);for(const c of r.cases)add('quality','テスト',c.title,c.expected);for(const b of r.bugs)add('quality','不具合',b.title,b.history.map(x=>x.note).join(' '))}
- for(const doc of d.governance?.documents??[])for(const v of doc.revisions)add('documents','設計資料',v.title,v.body);
- for(const e of d.governance?.evidence??[])add('integrations','GitHub証拠',e.note,e.url);
- for(const c of d.governance?.changes??[])add('versions','変更履歴',c.text,c.kind);
- for(const x of d.operations?.departments??[])add('team','部門',x.name,'');for(const x of d.operations?.agents??[])add('team','担当者',x.name,x.role);for(const x of d.operations?.missions??[])add('team','ミッション',x.title,x.history.map(h=>h.note).join(' '));
- for(const x of d.specialty?.modules??[])add('special','専門モジュール',x.name,x.fields.map(f=>f.name).join(' '));for(const x of d.specialty?.entries??[])add('special','専門データ',x.title,Object.values(x.values).join(' '));for(const x of d.specialty?.assets??[])add('creative','素材',x.name,[x.source,x.rights,x.file?.name??''].join(' '));
- for(const h of d.history)add('home','操作履歴',h.action,h.target);return hits.slice(0,200)
+export const searchScopes=[['','全管理室'],['projects','プロジェクト'],['specs','公式仕様'],['meeting','公式設定会議'],['tasks','実装タスク'],['versions','開発進捗'],['quality','品質保証'],['documents','設計資料'],['integrations','外部連携'],['team','AIチーム'],['special','専門管理'],['creative','制作連携'],['audit','受入試験記録'],['home','操作履歴']] as const;
+const normal=(s:string)=>s.normalize('NFKC').toLowerCase();
+function* workspaceRecords(d:Data,scope:string):Generator<Hit>{
+ const allows=(p:string)=>!scope||scope===p;
+ if(allows('projects'))for(const p of d.projects)yield {page:'projects',type:'作品',title:p.name,detail:p.description+' '+p.genres.join(' ')+(p.deleted?' ゴミ箱':p.archived?' アーカイブ':'')};
+ if(allows('specs'))for(const s of specs){const k=s.id.slice(0,4),i=Number(s.id.slice(-3))-1;yield {page:'specs',type:'正式仕様',title:s.id+' '+(s.name??(k==='Q003'?d.genreOriginals?.[i]:d.meetingOriginals?.[k]?.[i])??'原文未転記'),detail:'採用済・実装未評価'}}
+ if(allows('meeting')||allows('tasks'))for(const m of d.meetings??[]){if(allows('meeting'))yield {page:'meeting',type:'会議',title:m.title,detail:''};for(const t of m.topics){if(allows('meeting'))yield {page:'meeting',type:'議題',title:t.title,detail:t.options.map(o=>o.title+' '+o.detail).join(' ')};if(allows('tasks'))for(const task of t.tasks??[])yield {page:'tasks',type:'実装タスク',title:task.title,detail:task.version??''}}}
+ if(allows('versions')||allows('quality'))for(const r of d.releases??[]){if(allows('versions'))yield {page:'versions',type:'バージョン',title:r.name,detail:r.goal};if(allows('quality')){for(const c of r.cases)yield {page:'quality',type:'テスト',title:c.title,detail:c.expected};for(const b of r.bugs)yield {page:'quality',type:'不具合',title:b.title,detail:b.history.map(x=>x.note).join(' ')}}}
+ if(allows('documents'))for(const doc of d.governance?.documents??[])for(const v of doc.revisions)yield {page:'documents',type:'設計資料',title:v.title,detail:v.body};
+ if(allows('integrations'))for(const e of d.governance?.evidence??[])yield {page:'integrations',type:'GitHub証拠',title:e.note,detail:e.url};
+ if(allows('versions'))for(const c of d.governance?.changes??[])yield {page:'versions',type:'変更履歴',title:c.text,detail:c.kind};
+ if(allows('team')){for(const x of d.operations?.departments??[])yield {page:'team',type:'部門',title:x.name,detail:''};for(const x of d.operations?.agents??[])yield {page:'team',type:'担当者',title:x.name,detail:x.role};for(const x of d.operations?.missions??[])yield {page:'team',type:'ミッション',title:x.title,detail:x.history.map(h=>h.note).join(' ')}}
+ if(allows('special')){for(const x of d.specialty?.modules??[])yield {page:'special',type:'専門モジュール',title:x.name,detail:x.fields.map(f=>f.name).join(' ')};for(const x of d.specialty?.entries??[])yield {page:'special',type:'専門データ',title:x.title,detail:Object.values(x.values).join(' ')}}
+ if(allows('creative'))for(const x of d.specialty?.assets??[])yield {page:'creative',type:'素材',title:x.name,detail:[x.source,x.rights,x.file?.name??''].join(' ')};
+ if(allows('audit'))for(const x of d.acceptance??[])yield {page:'audit',type:'受入試験記録',title:x.specId+' '+x.result,detail:x.commit+' '+x.note};
+ if(allows('home'))for(const h of d.history)yield {page:'home',type:'操作履歴',title:h.action,detail:h.target};
+}
+export function searchWorkspace(d:Data,query:string,scope=''):Hit[]{
+ const q=normal(query.trim());if(!q)return [];const hits:Hit[]=[];
+ for(const hit of workspaceRecords(d,scope)){if(normal([hit.title,hit.detail,hit.type].join(' ')).includes(q)){hits.push({...hit,detail:hit.detail.slice(0,180)});if(hits.length===200)break}}
+ return hits;
 }
 export function projectPackage(d:Data,pid:string):Data{
  const p=d.projects.find(p=>p.id===pid);if(!p)throw Error('作品なし');
  const meetings=(d.meetings??[]).filter(m=>m.projectId===pid),releases=(d.releases??[]).filter(r=>r.projectId===pid),ids=new Set(releases.map(r=>r.id));
  const g=d.governance,o=d.operations,s=d.specialty;
- const missions=(o?.missions??[]).filter(m=>m.projectId===pid),agents=(o?.agents??[]).filter(a=>missions.some(m=>m.agentId===a.id));
- const modules=(s?.modules??[]).filter(m=>m.projectId===pid),assets=(s?.assets??[]).filter(a=>a.projectId===pid);
- return validateData({schema:1,projects:[p],history:[],meetings,releases,governance:{documents:(g?.documents??[]).filter(x=>x.projectId===pid),evidence:(g?.evidence??[]).filter(x=>ids.has(x.releaseId)),changes:(g?.changes??[]).filter(x=>ids.has(x.releaseId))},operations:{missions,agents,departments:(o?.departments??[]).filter(x=>agents.some(a=>a.departmentId===x.id))},specialty:{modules,assets,entries:(s?.entries??[]).filter(e=>modules.some(m=>m.id===e.moduleId)),uses:(s?.uses??[]).filter(u=>u.projectId===pid&&assets.some(a=>a.id===u.assetId))}})
+ const missions=(o?.missions??[]).filter(m=>m.projectId===pid),agentIds=new Set(missions.map(m=>m.agentId)),agents=(o?.agents??[]).filter(a=>agentIds.has(a.id)),departmentIds=new Set(agents.map(a=>a.departmentId));
+ const modules=(s?.modules??[]).filter(m=>m.projectId===pid),assets=(s?.assets??[]).filter(a=>a.projectId===pid),moduleIds=new Set(modules.map(m=>m.id)),assetIds=new Set(assets.map(a=>a.id));
+ return validateData({schema:1,projects:[p],history:[],meetings,releases,governance:{documents:(g?.documents??[]).filter(x=>x.projectId===pid),evidence:(g?.evidence??[]).filter(x=>ids.has(x.releaseId)),changes:(g?.changes??[]).filter(x=>ids.has(x.releaseId))},operations:{missions,agents,departments:(o?.departments??[]).filter(x=>departmentIds.has(x.id))},specialty:{modules,assets,entries:(s?.entries??[]).filter(e=>moduleIds.has(e.moduleId)),uses:(s?.uses??[]).filter(u=>u.projectId===pid&&assetIds.has(u.assetId))}})
 }
 export function restoreProjectPackage(current:Data,input:unknown):Data{
  const incoming=validateData(input);if(incoming.projects.length!==1||incoming.genreOriginals||incoming.meetingOriginals||incoming.templates?.length||incoming.acceptance?.length||incoming.history.length)throw Error('作品単位のバックアップ形式が必要');
  const p=incoming.projects[0],existing=current.projects.find(x=>x.id===p.id);
  if(existing&&JSON.stringify(existing)!==JSON.stringify(p))throw Error('作品情報が競合しています。上書きしません');
- if(!existing&&current.projects.some(x=>repoKey(p.url)&&repoKey(p.url)===repoKey(x.url)))throw Error('リポジトリ登録が重複');
+ if(!existing&&current.projects.length>=20000)throw Error('作品登録上限を超過');
+ const key=repoKey(p.url);if(!existing&&key&&current.projects.some(x=>key===repoKey(x.url)))throw Error('リポジトリ登録が重複');
  const next={...incoming,projects:existing?current.projects:[...current.projects,p],history:current.history};
  return prepareRestore(current,next)
 }
