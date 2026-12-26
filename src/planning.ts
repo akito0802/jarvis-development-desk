@@ -3,7 +3,7 @@ import {specs} from './specs.ts';
 import {mergeRecords} from './merge.ts';
 const officialIds=new Set(specs.map(s=>s.id));
 export type SpecEdge={id:string;from:string;to:string;revision?:number};
-export type WorkMetrics={progress?:number;plannedHours?:number;actualHours?:number;actualStart?:string;actualEnd?:string};
+export type WorkMetrics={progress?:number;plannedHours?:number;actualHours?:number;actualStart?:string;actualEnd?:string;overrunReason?:string};
 export type MilestoneChange={at:string;action:'edit'|'status'|'delete'|'restore';title:string;due:string;status:'planned'|'active'|'done';start?:string;releaseId?:string;specIds:string[];dependsOn?:string[];work?:WorkMetrics};
 export type Milestone={id:string;projectId:string;title:string;due:string;status:'planned'|'active'|'done';specIds:string[];start?:string;releaseId?:string;deleted?:boolean;history?:MilestoneChange[];dependsOn?:string[];work?:WorkMetrics};
 export type Planning={edges:SpecEdge[];milestones:Milestone[];removedEdges?:string[];removedRevisions?:Record<string,number>;planTemplates?:StoredPlanTemplate[]};
@@ -14,6 +14,7 @@ function validateWork(input:unknown):WorkMetrics{
  const x=obj(input),work:WorkMetrics={};
  for(const key of ['progress','plannedHours','actualHours'] as const){const v=x[key];if(v===undefined)continue;if(typeof v!=='number'||!Number.isFinite(v)||v<0||v>(key==='progress'?100:1000000))throw Error('工数・進捗値不正');work[key]=v}
  for(const key of ['actualStart','actualEnd'] as const){if(x[key]===undefined)continue;const v=str(x[key],10);if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v)throw Error('実績日不正');work[key]=v}
+ if(x.overrunReason!==undefined)work.overrunReason=str(x.overrunReason,2000);
  if(work.actualEnd&&(!work.actualStart||work.actualStart>work.actualEnd))throw Error('実績日の順序不正');return work
 }
 export function validatePlanning(input:unknown,projects:readonly {id:string}[],releases:readonly {id:string;projectId:string}[]=[]):Planning{
