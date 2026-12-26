@@ -1,3 +1,4 @@
+import {mergeRecords} from './merge.ts';
 import type {Data} from './model.ts';
 import {githubEvidenceURL} from './governance.ts';
 import type {GitEvidence} from './governance.ts';
@@ -24,7 +25,7 @@ export function addDepartment(d:Data,name:string){const o=d.operations??emptyOpe
 export function addAgent(d:Data,departmentId:string,name:string,role:string){const o=d.operations??emptyOperations();return set(d,{...o,agents:[...o.agents,{id:id(),departmentId,name,role}]})}
 export function addMission(d:Data,projectId:string,agentId:string,title:string){const o=d.operations??emptyOperations();if(!d.projects.some(p=>p.id===projectId&&!p.deleted&&!p.archived))throw Error('有効な作品が必要');return set(d,{...o,missions:[...o.missions,{id:id(),projectId,agentId,title,state:'planned',history:[{at:now(),state:'planned',note:'登録'}]}]})}
 export function updateMission(d:Data,mid:string,next:Mission['state'],note:string){const o=d.operations??emptyOperations();if(!o.missions.some(m=>m.id===mid))throw Error('ミッションなし');return set(d,{...o,missions:o.missions.map(m=>m.id===mid?{...m,state:next,history:[...m.history,{at:now(),state:next,note}]}:m)})}
-export function mergeOperations(a:Operations|undefined,b:Operations|undefined,d:Pick<Data,'projects'>){if(!a&&!b)return undefined;const x=a??emptyOperations(),y=b??emptyOperations();function merge<T extends{id:string}>(a:T[],b:T[]){const out=[...b];for(const v of a){const old=out.find(o=>o.id===v.id);if(old&&JSON.stringify(old)!==JSON.stringify(v))throw Error('AI管理記録の競合');if(!old)out.push(v)}return out}return validateOperations({departments:merge(x.departments,y.departments),agents:merge(x.agents,y.agents),missions:merge(x.missions,y.missions)},d)}
+export function mergeOperations(a:Operations|undefined,b:Operations|undefined,d:Pick<Data,'projects'>){if(!a&&!b)return undefined;const x=a??emptyOperations(),y=b??emptyOperations();function merge<T extends{id:string}>(a:T[],b:T[]){return mergeRecords(a,b,'AI管理記録の競合')}return validateOperations({departments:merge(x.departments,y.departments),agents:merge(x.agents,y.agents),missions:merge(x.missions,y.missions)},d)}
 export function repositoryName(raw:string):string{
  const u=new URL(raw.trim());if(u.protocol!=='https:'||u.hostname!=='github.com'||u.port||u.username||u.password||u.search||u.hash)throw Error('GitHubリポジトリURLを指定してください');
  const m=u.pathname.match(/^\/([A-Za-z0-9-]+)\/([A-Za-z0-9_.-]+)\/?$/);if(!m)throw Error('リポジトリURL形式が不正');return (m[1]+'/'+m[2].replace(/\.git$/i,'')).toLowerCase();

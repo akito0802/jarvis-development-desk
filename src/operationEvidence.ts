@@ -1,5 +1,5 @@
-// Historical verified CI #22 only. No automatic acceptance or future-run success claims.
-export const operationBaseline={sha:'2225e0bba60b5be934d5f4ae2b22e8dbb645b295',url:'https://github.com/akito0802/jarvis-development-desk/actions/runs/51907960517',unit:44,browser:52};
+// Historical verified CI #23 only. No automatic acceptance or future-run success claims.
+export const operationBaseline={sha:'d037e8374bea5b5f705298718c7cf1f6ec0e0158',url:'https://github.com/akito0802/jarvis-development-desk/actions/runs/51908585649',unit:54,browser:58};
 export const operationEvidence=[
   {
     "id": "home",
@@ -24,7 +24,8 @@ export const operationEvidence=[
     "tests": [
       "official ledger preserves adopted counts and indicates untranscribed specifications",
       "genre original registration with user confirmation and read-only persistence",
-      "meeting original registration and restore protection"
+      "meeting original registration and restore protection",
+      "Q018-020 partial genre recovery stays separate and incomplete input is rejected"
     ],
     "remaining": "正式原文1330件未登録"
   },
@@ -90,7 +91,8 @@ export const operationEvidence=[
     "id": "special",
     "name": "専門管理",
     "tests": [
-      "specialty game and academic template entries and shared asset references survive reload"
+      "specialty game and academic template entries and shared asset references survive reload",
+      "specialty entry editing preserves one record and rejects incomplete required fields"
     ],
     "remaining": "全80ジャンル実装前"
   },
@@ -135,9 +137,10 @@ export const operationEvidence=[
     "name": "保存・設定",
     "tests": [
       "download JSON, reject invalid import, confirm restore and retain data after reload",
-      "stale second tab cannot overwrite newer committed project data"
+      "stale second tab cannot overwrite newer committed project data",
+      "Q018-069 Q018-079 rejected backup clears stale preview and cancel keeps existing project"
     ],
     "remaining": "全異常系・実機未検証"
   }
 ];
-export function operationsMarkdown(){return ['# 全16管理室 操作証拠一覧','基準CI #22: '+operationBaseline.url,'対象SHA: '+operationBaseline.sha,'全96件合格。関連テストであり、全操作・受入合格ではない。',...operationEvidence.flatMap(r=>['## '+r.name,...r.tests.map(t=>'- '+t),'- 残課題：'+r.remaining])].join('\n')+'\n'}
+export function operationsMarkdown(){return ['# 全16管理室 操作証拠一覧','基準CI #23: '+operationBaseline.url,'対象SHA: '+operationBaseline.sha,'全112件合格。関連テストであり、全操作・受入合格ではない。',...operationEvidence.flatMap(r=>['## '+r.name,...r.tests.map(t=>'- '+t),'- 残課題：'+r.remaining])].join('\n')+'\n'}

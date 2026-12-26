@@ -100,3 +100,5 @@ export const recoveredGenreTail=[
   "個人用実用ツール"
 ] as const;
 export function compareGenreRecovery(names:readonly string[]){return recoveredGenreTail.map((name,i)=>({number:i+43,candidate:name,input:names[i+42]??'',matches:names[i+42]===name}))}
+
+export function recoveryConflicts(){const normalize=(n:string)=>n.normalize('NFKC').trim().toLowerCase();const first=new Map(recoveredGenreCandidates.map((n,i)=>[normalize(n),i+1]));return recoveredGenreTail.flatMap((n,i)=>{const previous=first.get(normalize(n));return previous===undefined?[]:[{name:n,first:previous,second:i+43}]})}

@@ -1,0 +1,7 @@
+import React from 'react';
+import type {Data} from './model';
+import {reviewSummary,verifiedBaseline,measuredBaseline} from './review';
+export default function ReviewPanel({data,go}:{data:Data;go:(p:string)=>void}){
+ const s=React.useMemo(()=>reviewSummary(data),[data]);
+ return <section className="panel release-overview"><div className="line"><h2>公開前品質状況</h2><small>公開保留</small></div><p className="muted">過去の検証済み基準CI #23。現在のコードや端末の最新状態を自動確認した結果ではありません。</p><div className="council-stats"><div><small>基準CI合格</small><strong>{verifiedBaseline.unit+verifiedBaseline.browser}件</strong></div><div><small>正式原文登録</small><strong>{s.originals.registered}/{s.originals.total}</strong></div><div><small>未登録原文</small><strong>{s.originals.missing}件</strong></div></div><p>基準CIで個別部分検証 {verifiedBaseline.individualChecks}/100 · 基準SHAの手動受入申告 {s.manual.recorded}/100（正式受入とは別）</p><p>登録状態：通常 {s.active} / アーカイブ {s.archived} / ゴミ箱 {s.trash}</p><details><summary>20,000作品の実測値（CI #23）</summary><p>Nodeモデル・合成データ・5回中央値。実機/画面描画/IndexedDB書き込みは対象外。</p>{measuredBaseline.metrics.map(m=><div className="line" key={m.name}><span>{m.name}</span><strong>{m.median.toFixed(3)} ms</strong></div>)}</details><div className="toolbar"><button className="secondary" onClick={()=>go('audit')}>個別検証・残課題を確認</button><button className="secondary" onClick={()=>go('specs')}>正式原文を確認</button></div><p><a href={verifiedBaseline.run} target="_blank" rel="noopener noreferrer">基準CI #23の証拠</a></p><p className="muted">全操作網羅・実機検証・第三者監査・公開承認は未完了。</p></section>
+}

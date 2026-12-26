@@ -1,3 +1,4 @@
+import {mergeRecords} from './merge.ts';
 import type {Data} from './model.ts';
 export type Field={id:string;name:string;type:'text'|'number'|'date';required:boolean};
 export type Module={id:string;projectId:string;name:string;kind:'game'|'academic'|'custom';fields:Field[]};
@@ -34,7 +35,7 @@ export function addTemplateModules(d:Data,projectId:string,kind:'game'|'academic
 export function saveEntry(d:Data,moduleId:string,title:string,values:Record<string,string>,entryId?:string){const s=d.specialty??emptySpecialty(),m=s.modules.find(m=>m.id===moduleId);if(!m)throw Error('モジュールなし');active(d,m.projectId);const old=entryId?s.entries.find(e=>e.id===entryId&&e.moduleId===moduleId):undefined;if(entryId&&!old)throw Error('項目なし');const e={id:old?.id??uid(),moduleId,title,values,createdAt:old?.createdAt??now(),updatedAt:now()};return set(d,{...s,entries:old?s.entries.map(x=>x.id===old.id?e:x):[...s.entries,e]})}
 export function addAsset(d:Data,projectId:string,name:string,kind:Asset['kind'],url:string,source:string,rights:string){active(d,projectId);const s=d.specialty??emptySpecialty();return set(d,{...s,assets:[...s.assets,{id:uid(),projectId,name,kind,url,source,rights,createdAt:now()}]})}
 export function addAssetUse(d:Data,assetId:string,projectId:string,purpose:string){active(d,projectId);const s=d.specialty??emptySpecialty();return set(d,{...s,uses:[...s.uses,{id:uid(),assetId,projectId,purpose}]})}
-export function mergeSpecialty(a:Specialty|undefined,b:Specialty|undefined,d:Pick<Data,'projects'>){if(!a&&!b)return undefined;const x=a??emptySpecialty(),y=b??emptySpecialty();function merge<T extends{id:string}>(a:T[],b:T[]){const out=[...b];for(const v of a){const old=out.find(o=>o.id===v.id);if(old&&JSON.stringify(old)!==JSON.stringify(v))throw Error('専門・素材データの競合');if(!old)out.push(v)}return out}return validateSpecialty({modules:merge(x.modules,y.modules),entries:merge(x.entries,y.entries),assets:merge(x.assets,y.assets),uses:merge(x.uses,y.uses)},d)}
+export function mergeSpecialty(a:Specialty|undefined,b:Specialty|undefined,d:Pick<Data,'projects'>){if(!a&&!b)return undefined;const x=a??emptySpecialty(),y=b??emptySpecialty();function merge<T extends{id:string}>(a:T[],b:T[]){return mergeRecords(a,b,'専門・素材データの競合')}return validateSpecialty({modules:merge(x.modules,y.modules),entries:merge(x.entries,y.entries),assets:merge(x.assets,y.assets),uses:merge(x.uses,y.uses)},d)}
 
 export function validateAssetFile(raw:unknown):AssetFile{
  const x=obj(raw),name=str(x.name,200),mime=str(x.mime,100,false)||'application/octet-stream',base64=str(x.base64,2800000,false);

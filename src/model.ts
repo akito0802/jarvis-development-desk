@@ -1,3 +1,4 @@
+import {mergeRecords} from './merge.ts';
 import {validateMeetings,validateTemplates} from './meeting.ts';
 import type {Meeting,SavedTemplate} from './meeting.ts';
 import {validateReleases} from './release.ts';
@@ -112,10 +113,10 @@ export function prepareRestore(current:Data,incoming:Data):Data{
  if(genre&&next.genreOriginals&&JSON.stringify(genre)!==JSON.stringify(next.genreOriginals))throw Error('登録済みQ003原文と復元元が競合しています。復元を中止しました。');
  const originals={...next.meetingOriginals};
  for(const [q,names] of Object.entries(current.meetingOriginals??{})){if(originals[q]&&JSON.stringify(names)!==JSON.stringify(originals[q]))throw Error(q+'の登録済み原文と復元元が競合しています。');originals[q]=names;}
- const meetings=[...(next.meetings??[])];for(const currentMeeting of current.meetings??[]){const other=meetings.find(x=>x.id===currentMeeting.id);if(other&&JSON.stringify(other)!==JSON.stringify(currentMeeting))throw Error('登録済み会議との競合があるため復元を中止しました。');if(!other)meetings.push(currentMeeting);}
+ const meetings=mergeRecords(current.meetings??[],next.meetings??[],'登録済み会議との競合があるため復元を中止しました。');
  if(meetings.length)validateMeetings(meetings,next.projects.map(p=>p.id));
- const templates=[...(next.templates??[])];for(const t of current.templates??[]){const other=templates.find(x=>x.id===t.id);if(other&&JSON.stringify(other)!==JSON.stringify(t))throw Error('テンプレート競合');if(!other)templates.push(t)}
- const releases=[...(next.releases??[])];for(const r of current.releases??[]){const other=releases.find(x=>x.id===r.id);if(other&&JSON.stringify(other)!==JSON.stringify(r))throw Error('バージョン・品質記録の競合');if(!other)releases.push(r)}
+ const templates=mergeRecords(current.templates??[],next.templates??[],'テンプレート競合');
+ const releases=mergeRecords(current.releases??[],next.releases??[],'バージョン・品質記録の競合');
  if(releases.length)validateReleases(releases,{projects:next.projects,meetings});
  const governance=mergeGovernance(current.governance,next.governance,{projects:next.projects,releases});
  const operations=mergeOperations(current.operations,next.operations,{projects:next.projects});

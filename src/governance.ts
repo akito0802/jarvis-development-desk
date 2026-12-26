@@ -1,3 +1,4 @@
+import {mergeRecords} from './merge.ts';
 import type {Data} from './model.ts';
 import {releaseMetrics} from './release.ts';
 import type {Release} from './release.ts';
@@ -40,7 +41,7 @@ export function addChange(d:Data,releaseId:string,kind:ChangeNote['kind'],text:s
 export function mergeGovernance(current:Governance|undefined,incoming:Governance|undefined,d:Pick<Data,'projects'|'releases'>){
  if(!current&&!incoming)return undefined;
  const a=current??emptyGovernance(),b=incoming??emptyGovernance();
- function merge<T extends {id:string}>(x:T[],y:T[]){const out=[...y];for(const r of x){const old=out.find(o=>o.id===r.id);if(old&&JSON.stringify(old)!==JSON.stringify(r))throw Error('公式資料・証拠・変更履歴の競合');if(!old)out.push(r)}return out}
+ function merge<T extends {id:string}>(x:T[],y:T[]){return mergeRecords(x,y,'公式資料・証拠・変更履歴の競合')}
  return validateGovernance({documents:merge(a.documents,b.documents),evidence:merge(a.evidence,b.evidence),changes:merge(a.changes,b.changes)},d)
 }
 export function releaseGate(d:Data,r:Release){
