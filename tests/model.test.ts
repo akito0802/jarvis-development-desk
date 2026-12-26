@@ -301,3 +301,32 @@ test('Q018-065 full catalogue chain validates iteratively with 2949 edges',()=>{
  const ids=specs.map(s=>s.id);const edges=ids.slice(1).map((from,i)=>({id:from+':'+ids[i],from,to:ids[i]}));assert.equal(validatePlanning({edges,milestones:[]},[]).edges.length,2949);
  const from=ids[0],to=ids.at(-1)!;assert.throws(()=>validatePlanning({edges:[...edges,{id:from+':'+to,from,to}],milestones:[]},[]),/循環/);
 });
+
+import {editMilestone,deleteMilestone,traceDependencies,graphOverview,overdueMilestones} from '../src/planning.ts';
+test('Q018-069 removed dependency cannot resurrect through either restore order',()=>{
+ const old=addSpecEdge(blank(),'Q018-001','Q018-002'),removed=removeSpecEdge(old,old.planning!.edges[0].id);
+ for(const merged of [prepareRestore(removed,old),prepareRestore(old,removed)]){assert.equal(merged.planning!.edges.length,0);assert.deepEqual(merged.planning!.removedEdges,['Q018-001:Q018-002']);assert.throws(()=>addSpecEdge(merged,'Q018-001','Q018-002'));}
+ assert.throws(()=>validatePlanning({edges:old.planning!.edges,milestones:[],removedEdges:removed.planning!.removedEdges},[]));
+});
+test('dependency traversal deduplicates diamond and overview reports longest hierarchy',()=>{
+ let d=addSpecEdge(blank(),'Q018-001','Q018-002');d=addSpecEdge(d,'Q018-001','Q018-003');d=addSpecEdge(d,'Q018-002','Q018-004');d=addSpecEdge(d,'Q018-003','Q018-004');
+ const p=d.planning!;assert.deepEqual(traceDependencies(p,'Q018-001','requires').map(x=>[x.id,x.depth]),[['Q018-002',1],['Q018-003',1],['Q018-004',2]]);
+ assert.equal(traceDependencies(p,'Q018-004','requiredBy').length,3);assert.deepEqual(graphOverview(p).levels,[{depth:0,count:1},{depth:1,count:2},{depth:2,count:1}]);assert.equal(graphOverview(p).isolated,2946);
+});
+test('milestone editing preserves prior state and validated release link through project backup',()=>{
+ const x=evidenceFixture();let d=addMilestone(x.d,'test','Original','2027-01-31',['Q018-001'],'2027-01-01',x.rid);
+ const id=d.planning!.milestones[0].id;
+ d=editMilestone(d,id,'Edited','2027-02-01',['Q018-002'],'2027-01-02',x.rid);d=setMilestoneStatus(d,id,'active');
+ const m=d.planning!.milestones[0];assert.equal(m.history?.length,2);assert.equal(m.history?.[0].title,'Original');assert.equal(m.releaseId,x.rid);
+ assert.deepEqual(restoreProjectPackage(blank(),projectPackage(d,'test')).planning,d.planning);
+ assert.throws(()=>editMilestone(d,id,'Bad','2027-02-01',[],'2027-02-02',x.rid));assert.throws(()=>editMilestone(d,id,'Bad','2027-02-01',[],undefined,'missing'));
+});
+test('milestone deletion keeps history and rejects stale conflicting restore',()=>{
+ const x=evidenceFixture(),d=addMilestone(x.d,'test','QA','2027-01-31',[]),id=d.planning!.milestones[0].id,removed=deleteMilestone(d,id);
+ assert.equal(removed.planning!.milestones[0].deleted,true);assert.equal(removed.planning!.milestones[0].history?.[0].action,'delete');
+ assert.throws(()=>prepareRestore(removed,d),/マイルストーン競合/);assert.throws(()=>setMilestoneStatus(removed,id,'done'));
+});
+test('overdue uses strict day boundary and excludes completed or deleted records',()=>{
+ const x=evidenceFixture();let d=addMilestone(x.d,'test','Earlier','2027-01-01',[]);d=addMilestone(d,'test','Today','2027-01-02',[]);d=addMilestone(d,'test','Done','2027-01-01',[]);d=setMilestoneStatus(d,d.planning!.milestones[2].id,'done');d=addMilestone(d,'test','Deleted','2027-01-01',[]);d=deleteMilestone(d,d.planning!.milestones[3].id);
+ assert.deepEqual(overdueMilestones(d.planning!,'2027-01-02').map(m=>m.title),['Earlier']);
+});
