@@ -359,3 +359,14 @@ test('Q018-069 effective restore preview includes tombstone suppression and audi
  assert.equal(auditStoredData(removed).ok,true);
  assert.equal(auditStoredData({...d,planning:{edges:[...d.planning!.edges,{id:'Q018-002:Q018-001',from:'Q018-002',to:'Q018-001'}],milestones:[]}}).ok,false);
 });
+
+import {setMilestoneWork,compareMilestoneWork} from '../src/planning.ts';
+test('Q018-069 milestone work preserves zero and missing distinctly, rejects invalid dates and progress',()=>{
+ const x=evidenceFixture();let d=addMilestone(x.d,'test','Work QA','2027-01-05',[],'2027-01-01');const id=d.planning!.milestones[0].id;
+ assert.equal(compareMilestoneWork(d.planning!.milestones[0]).hourDelta,null);
+ d=setMilestoneWork(d,id,{progress:0,plannedHours:10,actualHours:0,actualStart:'2027-01-02',actualEnd:'2027-01-07'});
+ const m=d.planning!.milestones[0];assert.equal(m.work?.progress,0);assert.deepEqual(compareMilestoneWork(m),{plannedDays:5,actualDays:6,dayDelta:1,hourDelta:-10,finishDelta:2});
+ assert.throws(()=>setMilestoneWork(d,id,{progress:101}));assert.throws(()=>setMilestoneWork(d,id,{actualEnd:'2027-01-01'}));assert.throws(()=>setMilestoneWork(d,id,{actualHours:-1}));
+ d=setMilestoneWork(d,id,{progress:60,plannedHours:10,actualHours:12});assert.equal(d.planning!.milestones[0].history?.at(-1)?.work?.progress,0);
+ assert.deepEqual(restoreProjectPackage(blank(),projectPackage(d,'test')).planning,d.planning);
+});
