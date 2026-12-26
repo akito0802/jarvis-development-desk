@@ -29,3 +29,7 @@ Node v22.23.5、合成20,000作品。中央値 JSON49.316ms、作品復元43.207
 ## CI #34
 c81ef37e6cd02d3b4e89a47abef8cdc3ec8fbc3e / https://github.com/akito0802/jarvis-development-desk/actions/runs/51924810412
 モデル中央値 JSON33.671ms、復元31.825ms、横断検索11.898ms、一覧検索6.591ms、抽出0.002ms。20,000作品ブラウザ耐久 Chromium4.7秒/WebKit7.4秒。環境差あり、実機ではない。
+
+## CI #35（ブラウザ2件不合格）
+57ad6c7361512fd6a05720e549f805b653084536 / https://github.com/akito0802/jarvis-development-desk/actions/runs/51939451258
+JSON39.231ms、復元37.074ms、横断検索11.377ms、一覧5.975ms、抽出0.002ms。20,000作品耐久 Chromium5.6秒/WebKit8.0秒は合格。環境差あり。全CI合格ではない。

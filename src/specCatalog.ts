@@ -26,3 +26,9 @@ export function specificationProgress(rows:ReturnType<typeof taskRows>){
 }
 export function specificationTotals(data:Data){const index=specificationTaskIndex(data);const totals={unlinked:0,planned:0,active:0,reported:0};for(const s of specs)totals[specificationProgress(index.get(s.id)??[]).state]++;return totals}
 export function commandQueue(data:Data){const counts=taskCounts(data);return {openTopics:(data.meetings??[]).flatMap(m=>m.topics).filter(isOpen).length,documentsPending:(data.governance?.documents??[]).filter(d=>!d.revisions.at(-1)?.approval).length,unfinishedTasks:counts.planned+counts.active,blockedTasks:counts.blocked}}
+
+export function filterSpecificationRows(data:Data,scope:string,query:string,state:string,evidence:string){
+ const index=specificationTaskIndex(data),q=query.normalize('NFKC').trim().toLowerCase();
+ return specs.filter(s=>!scope||s.id.startsWith(scope+'-')).map(s=>{const row=resolveSpec(data,s),progress=specificationProgress(index.get(s.id)??[]);return {...row,progress}}).filter(s=>(!q||[s.id,s.name,s.reference].join(' ').normalize('NFKC').toLowerCase().includes(q))&&(!state||s.progress.state===state)&&(!evidence||(evidence==='failed'?s.progress.failedTests>0:evidence==='missing'?s.progress.total>0&&s.progress.implementationEvidence<s.progress.total:evidence==='present'?s.progress.implementationEvidence>0:false)));
+}
+export function priorityQueue(data:Data){return taskRows(data.meetings??[]).filter(r=>r.task.status!=='reported').sort((a,b)=>'SABCD'.indexOf(a.task.priority??'A')-'SABCD'.indexOf(b.task.priority??'A')||a.task.title.localeCompare(b.task.title,'ja')).slice(0,20).map(r=>({id:r.task.id,title:r.task.title,priority:r.task.priority??'A',status:r.task.status,projectId:r.meeting.projectId}))}

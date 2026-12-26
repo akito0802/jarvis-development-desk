@@ -10,4 +10,5 @@ export function auditMarkdown(){return ['# 初期計画100項目 個別証拠監
 
 export function scopedAuditMarkdown(d:Data,commit:string){if(!/^[a-f0-9]{40}$/i.test(commit))throw Error('40桁の対象SHAが必要');const latest=latestAcceptanceIndex(d,commit);const clean=(s:string)=>s.replace(/[\r\n|]/g,' ').replace(/[<>]/g,'');return auditMarkdown()+'\n\n## 対象SHA別の手動受入記録（外部未検証）\n'+commit.toLowerCase()+'\n\n| ID | 結果 | 記録日時 | 証拠URL |\n|---|---|---|---|\n'+auditRows.map(r=>{const v=latest.get(r.id);return '| '+[r.id,v?({pass:'合格申告',fail:'不合格申告',blocked:'実施不能申告'}[v.result]):'未記録',v?clean(v.at):'—',v?clean(v.url):'—'].join(' | ')+' |'}).join('\n')+'\n'}
 
+export function initialImplementationMatrix(){return auditRows.map(r=>({id:r.id,name:r.name,assessment:r.status,codeAndEvidence:r.evidence,formalAcceptance:'未判定'}))}
 export function individualEvidenceRows(onlyUnverified=false){return auditRows.filter(r=>!onlyUnverified||!individualVerifiedIds.has(r.id))}

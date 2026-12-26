@@ -49,3 +49,5 @@ main:focus{outline:none}main:focus-visible{outline:2px solid var(--accent);outli
 .draft-recovery .entry-card:focus-within{outline:1px solid var(--accent)}.recovered-originals .secondary{margin-block:6px}.acceptance-panel p{overflow-wrap:anywhere}@media(max-width:500px){.draft-state{line-height:1.6}.recovered-originals button{white-space:normal;max-width:100%}.acceptance-panel select{max-width:100%}}
 
 .task-card details textarea{width:100%;min-height:80px}.task-card details p{overflow-wrap:anywhere}.release-overview .status-grid .line span{min-width:0;overflow-wrap:anywhere}.release-overview .status-grid .line strong{flex-shrink:0}@media(max-width:500px){.task-card details button{min-height:44px}.release-overview details button{margin-block:4px}}
+
+.task-filters select,.recovered-originals select{max-width:100%}.spec-list small{overflow-wrap:anywhere}.release-overview details .line span{min-width:0;overflow-wrap:anywhere}@media(max-width:500px){.task-filters input,.task-filters select{min-height:44px}.task-card textarea{min-height:88px}}

@@ -110,3 +110,14 @@ export function taskCounts(d:Data){const tasks=taskRows(d.meetings??[]).map(x=>x
 
 export function setTaskSpecs(d:Data,mid:string,tid:string,taskId:string,ids:string[]):Data{return editTopic(d,mid,tid,t=>{if(!t.tasks?.some(x=>x.id===taskId))throw Error('実装タスクが存在しません');return {...t,tasks:t.tasks.map(x=>x.id===taskId?{...x,specIds:ids}:x)}})}
 export function parseTaskSpecIds(text:string){const ids=text.trim().split(/[\s,、]+/).filter(Boolean).map(x=>x.toUpperCase());unique(ids);if(ids.length>2950||ids.some(x=>!officialSpecIds.has(x)))throw Error('正式仕様IDが不正です（例 Q018-064）');return ids}
+
+/** Create planned tasks only, against the latest adopted decision. No automatic implementation claims. */
+export function addSpecificationTaskBatch(d:Data,mid:string,tid:string,ids:string[]):Data{
+ if(!ids.length||ids.length>100||new Set(ids).size!==ids.length||ids.some(x=>!officialSpecIds.has(x)))throw Error('正式仕様IDを重複なく1〜100件指定してください');
+ return editTopic(d,mid,tid,t=>{const latest=t.decisions.at(-1);if(!latest||isOpen(t))throw Error('確定済み議題を選択');
+ const existing=new Set((t.tasks??[]).filter(x=>x.decisionId===latest.id).flatMap(x=>x.specIds??[]));
+ const added=ids.filter(x=>!existing.has(x));if(!added.length)throw Error('指定仕様はこの決定版に登録済みです');
+ if((t.tasks?.length??0)+added.length>200)throw Error('議題のタスク上限200件を超えます');
+ return {...t,tasks:[...(t.tasks??[]),...added.map(specId=>({id:id(),decisionId:latest.id,title:'仕様 '+specId+' の実装・検証',status:'planned' as const,specIds:[specId]}))]};
+ });
+}
