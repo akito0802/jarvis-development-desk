@@ -245,3 +245,31 @@ test('blocked acceptance and missing acceptance are distinct and ordered',()=>{
  const rows=specificationRiskRows(d,'A'.repeat(40),'Q018'),s=specificationRiskSummary(rows);
  assert.equal(s.counts.blocked,1);assert.equal(s.counts.unverified,99);assert.equal(s.needsReview,100);assert.equal(specificationRiskQueue(rows,'')[0].id,'Q018-100');
 });
+
+import {unlinkedMeetingSpecs,specificationDependencies,specificationRetestHistory,projectProgressRows} from '../src/specCatalog.ts';
+test('meeting batch selects only absent IDs from current decision and respects group bounds',()=>{
+ const x=evidenceFixture();let d=setTaskSpecs(x.d,x.mid,x.tid,x.taskId,['Q018-001']);const coverage=unlinkedMeetingSpecs(d,x.mid,x.tid,'Q018');
+ assert.equal(coverage.total,100);assert.equal(coverage.linked,1);assert.equal(coverage.batch.length,99);assert.equal(coverage.batch[0],'Q018-002');
+ d=addSpecificationTaskBatch(d,x.mid,x.tid,coverage.batch);assert.equal(unlinkedMeetingSpecs(d,x.mid,x.tid,'Q018').missing.length,0);
+ assert.throws(()=>unlinkedMeetingSpecs(d,x.mid,x.tid,'Q999'));
+});
+test('specification dependencies derive from validated task edges and retain project and status',()=>{
+ const x=evidenceFixture();let d=setTaskSpecs(x.d,x.mid,x.tid,x.taskId,['Q018-064']);d=addImplementationTask(d,x.mid,x.tid,'Dependent');
+ const second=taskRows(d.meetings!)[1].task.id;d=setTaskSpecs(d,x.mid,x.tid,second,['Q018-065']);
+ d=updateTaskPlan(d,x.mid,x.tid,second,'A','v0.1.0',[x.taskId]);
+ assert.deepEqual(specificationDependencies(d,'Q018-065'),[{specId:'Q018-064',taskId:x.taskId,projectId:'test',status:'planned'}]);
+ assert.equal(specificationDependencies(d,'Q018-064').length,0);
+});
+test('retest history preserves failures and only counts subsequent pass on same SHA',()=>{
+ let d=appendAcceptance(blank(),'Q018-064','a'.repeat(40),'fail','fixture','https://example.org/qa');
+ d=appendAcceptance(d,'Q018-064','b'.repeat(40),'pass','fixture','https://example.org/qa');
+ assert.equal(specificationRetestHistory(d,'Q018-064','a'.repeat(40)).awaiting,true);
+ d=appendAcceptance(d,'Q018-064','a'.repeat(40),'pass','fixture','https://example.org/qa');
+ const h=specificationRetestHistory(d,'Q018-064','a'.repeat(40));assert.equal(h.retests,1);assert.equal(h.failures,1);assert.equal(h.history.length,2);assert.equal(h.awaiting,false);
+});
+test('project progress counts unique linked specifications and separates label from registered release',()=>{
+ const x=evidenceFixture();let d=setTaskSpecs(x.d,x.mid,x.tid,x.taskId,['Q018-064','Q018-065']);
+ d=updateTaskPlan(d,x.mid,x.tid,x.taskId,'A','v0.1.0',[]);
+ d=setTaskStatus(d,x.mid,x.tid,x.taskId,'reported');const p=projectProgressRows(d,'test');
+ assert.equal(p.total,1);assert.equal(p.reported,1);assert.equal(p.linkedSpecs,2);assert.equal(p.labels[0].label,'v0.1.0');assert.equal(p.releases.length,(d.releases??[]).filter(r=>r.projectId==='test').length);assert.throws(()=>projectProgressRows(d,'missing'));
+});
