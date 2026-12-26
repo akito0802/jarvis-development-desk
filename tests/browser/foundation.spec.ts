@@ -399,10 +399,10 @@ test('project progress dashboard selects registered project without fabricated p
 test('independent dependency graph rejects cycle and survives reload',async({page})=>{
  await open(page);await page.locator('aside').getByRole('button',{name:'公式仕様',exact:true}).click();
  await page.getByText('独立仕様依存関係の管理',{exact:true}).click();const panel=page.locator('.dependency-planner');
- await panel.getByLabel('依存元仕様ID').fill('Q018-001');await panel.getByLabel('前提仕様ID').fill('Q018-002');
+ await panel.getByRole('textbox',{name:'依存元仕様ID',exact:true}).fill('Q018-001');await panel.getByLabel('前提仕様ID').fill('Q018-002');
  await panel.getByRole('button',{name:'仕様依存を登録',exact:true}).click();await expect(page.getByText('仕様依存を登録しました',{exact:true})).toBeVisible();
  await expect(panel.getByRole('group',{name:'選択仕様の直接依存図'})).toContainText('Q018-002');
- await panel.getByLabel('依存元仕様ID').fill('Q018-002');await panel.getByLabel('前提仕様ID').fill('Q018-001');await panel.getByRole('button',{name:'仕様依存を登録',exact:true}).click();
+ await panel.getByRole('textbox',{name:'依存元仕様ID',exact:true}).fill('Q018-002');await panel.getByLabel('前提仕様ID').fill('Q018-001');await panel.getByRole('button',{name:'仕様依存を登録',exact:true}).click();
  await expect(panel.getByRole('alert')).toContainText('循環');await expect(panel).toContainText('登録済み依存関係 1件');
  await page.reload();await open(page);await page.locator('aside').getByRole('button',{name:'公式仕様',exact:true}).click();await page.getByText('独立仕様依存関係の管理',{exact:true}).click();
  await expect(panel).toContainText('登録済み依存関係 1件');
@@ -417,8 +417,8 @@ test('project milestone registers and persists completion claim',async({page})=>
 
 test('dependency transitive trace exposes missing prerequisites and preserves removal',async({page})=>{
  await open(page);await page.locator('aside').getByRole('button',{name:'公式仕様',exact:true}).click();await page.getByText('独立仕様依存関係の管理',{exact:true}).click();const p=page.locator('.dependency-planner');
- for(const [from,to] of [['Q018-001','Q018-002'],['Q018-002','Q018-003']]){await p.getByLabel('依存元仕様ID').fill(from);await p.getByLabel('前提仕様ID').fill(to);await p.getByRole('button',{name:'仕様依存を登録',exact:true}).click();await expect(p.getByLabel('前提仕様ID')).toHaveValue('');}
- await p.getByLabel('依存元仕様ID').fill('Q018-001');await p.getByText('多階層の依存追跡',{exact:true}).click();await expect(p).toContainText('実装報告未完了・未紐付けの前提仕様 2件');await expect(p).toContainText('2段階 ／ Q018-003');
+ for(const [from,to] of [['Q018-001','Q018-002'],['Q018-002','Q018-003']]){await p.getByRole('textbox',{name:'依存元仕様ID',exact:true}).fill(from);await p.getByLabel('前提仕様ID').fill(to);await p.getByRole('button',{name:'仕様依存を登録',exact:true}).click();await expect(p.getByLabel('前提仕様ID')).toHaveValue('');}
+ await p.getByRole('textbox',{name:'依存元仕様ID',exact:true}).fill('Q018-001');await p.getByText('多階層の依存追跡',{exact:true}).click();await expect(p).toContainText('実装報告未完了・未紐付けの前提仕様 2件');await expect(p).toContainText('2段階 ／ Q018-003');
  await p.getByText('全体俯瞰・階層統計',{exact:true}).click();await expect(p).toContainText('接続仕様 3件');
  page.once('dialog',d=>d.accept());await p.getByRole('button',{name:'Q018-002への依存を解除'}).click();await expect(p).toContainText('解除記録 1件');await expect(p).toContainText('実装報告未完了・未紐付けの前提仕様 0件');
 });
@@ -426,14 +426,14 @@ test('milestone edits schedule, filters overdue and soft deletes with history',a
  await open(page);await create(page,'Schedule QA');await expect(page.getByRole('heading',{name:'Schedule QA',exact:true})).toBeVisible();await page.locator('aside').getByRole('button',{name:'開発進捗',exact:true}).click();const p=page.locator('.milestone-planner');
  await p.getByLabel('マイルストーン対象作品').selectOption({label:'Schedule QA'});await p.getByLabel('マイルストーン名').fill('Schedule test');await p.getByLabel('開始日（任意）').fill('2020-01-01');await p.getByLabel('目標日').fill('2020-01-31');await p.getByRole('button',{name:'マイルストーンを登録',exact:true}).click();
  await expect(p).toContainText('期限超過 1件');await p.getByLabel('期限超過のみ').check();await p.getByText('開発スケジュール（ガント表示）',{exact:true}).click();await expect(p.locator('.gantt-bar')).toHaveCount(1);
- await p.getByRole('button',{name:'編集',exact:true}).click();await p.getByLabel('マイルストーン名').fill('Edited schedule');await p.getByRole('button',{name:'マイルストーンを編集',exact:true}).click();await expect(p.getByText('Edited schedule',{exact:true})).toBeVisible();
+ await p.getByRole('button',{name:'編集',exact:true}).click();await p.getByLabel('マイルストーン名').fill('Edited schedule');await p.getByRole('button',{name:'マイルストーンを編集',exact:true}).click();await expect(p.locator('.entry-card').getByText('Edited schedule',{exact:true})).toBeVisible();
  await p.getByText('変更履歴 1件',{exact:true}).click();await expect(p).toContainText('Schedule test');
  page.once('dialog',d=>d.accept());await p.getByRole('button',{name:'削除',exact:true}).click();await expect(p).toContainText('完了申告 0/0件');await expect(p).toContainText('削除済みマイルストーン（1件）');
 });
 
 test('network zoom and explicit dependency reinstatement',async({page})=>{
  await open(page);await page.locator('aside').getByRole('button',{name:'公式仕様',exact:true}).click();await page.getByText('独立仕様依存関係の管理',{exact:true}).click();const p=page.locator('.dependency-planner');
- await p.getByLabel('依存元仕様ID').fill('Q018-001');await p.getByLabel('前提仕様ID').fill('Q018-002');await p.getByRole('button',{name:'仕様依存を登録',exact:true}).click();await expect(p).toContainText('登録済み依存関係 1件');
+ await p.getByRole('textbox',{name:'依存元仕様ID',exact:true}).fill('Q018-001');await p.getByLabel('前提仕様ID').fill('Q018-002');await p.getByRole('button',{name:'仕様依存を登録',exact:true}).click();await expect(p).toContainText('登録済み依存関係 1件');
  await p.getByText('全体ネットワーク表示',{exact:true}).click();await expect(p.locator('canvas')).toBeVisible();await p.getByRole('button',{name:'拡大',exact:true}).click();await expect(p).toContainText('125%');
  page.once('dialog',d=>d.accept());await p.getByRole('button',{name:'Q018-002への依存を解除'}).click();await expect(p).toContainText('解除記録 1件');
  await p.getByText('解除済み依存関係',{exact:true}).click();page.once('dialog',d=>d.accept());await p.getByRole('button',{name:'再登録',exact:true}).click();await expect(p).toContainText('登録済み依存関係 1件 ／ 解除記録 0件');
