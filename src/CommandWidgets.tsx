@@ -1,0 +1,10 @@
+import React from 'react';
+type Item={id:string;title:string;body:React.ReactNode};
+export default function CommandWidgets({items}:{items:Item[]}){
+ const key='jdd-command-widgets-v1';
+ const [state,setState]=React.useState<{order:string[];hidden:string[]}>(()=>{const ids=items.map(x=>x.id);try{const raw=JSON.parse(localStorage.getItem(key)??'null');if(raw&&Array.isArray(raw.order)&&Array.isArray(raw.hidden)){return {order:[...new Set<string>(raw.order.filter((id:unknown)=>typeof id==='string'&&ids.includes(id))),...ids.filter(id=>!raw.order.includes(id))],hidden:ids.filter(id=>raw.hidden.includes(id))}}}catch{}return {order:ids,hidden:[]}});
+ const [err,setErr]=React.useState('');
+ function save(next:typeof state){try{localStorage.setItem(key,JSON.stringify(next));setState(next);setErr('')}catch(e){setErr(String(e))}}
+ function move(id:string,step:number){const order=[...state.order],i=order.indexOf(id),j=i+step;if(i<0||j<0||j>=order.length)return;[order[i],order[j]]=[order[j],order[i]];save({...state,order})}
+ return <div className="command-widgets"><details className="panel"><summary>司令室ウィジェット配置・表示設定</summary><p>この端末の表示順と表示設定を保存。非表示にしても元のデータは削除されません。</p>{state.order.map((id,i)=>{const item=items.find(x=>x.id===id);return item&&<div className="line" key={id}><label><input type="checkbox" checked={!state.hidden.includes(id)} onChange={e=>save({...state,hidden:e.target.checked?state.hidden.filter(x=>x!==id):[...state.hidden,id]})}/>{item.title}</label><button className="secondary" aria-label={item.title+'を上へ'} disabled={i===0} onClick={()=>move(id,-1)}>↑</button><button className="secondary" aria-label={item.title+'を下へ'} disabled={i===state.order.length-1} onClick={()=>move(id,1)}>↓</button></div>})}<button className="secondary" onClick={()=>save({order:items.map(x=>x.id),hidden:[]})}>初期配置に戻す</button>{err&&<p role="alert">{err}</p>}</details>{state.order.filter(id=>!state.hidden.includes(id)).map(id=><React.Fragment key={id}>{items.find(x=>x.id===id)?.body}</React.Fragment>)}</div>
+}
