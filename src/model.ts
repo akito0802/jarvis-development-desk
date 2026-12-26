@@ -49,7 +49,7 @@ export function validateData(input:unknown):Data{
  const operations=d.operations===undefined?undefined:validateOperations(d.operations,{projects});
  const specialty=d.specialty===undefined?undefined:validateSpecialty(d.specialty,{projects});
  const acceptance=d.acceptance===undefined?undefined:validateAcceptance(d.acceptance);
- const planning=d.planning===undefined?undefined:validatePlanning(d.planning,projects);
+ const planning=d.planning===undefined?undefined:validatePlanning(d.planning,projects,releases??[]);
  return {schema:1,projects,history,...(genreOriginals?{genreOriginals}:{}),...(meetingOriginals?{meetingOriginals}:{}),...(meetings?{meetings}:{}),...(templates?{templates}:{}),...(releases?{releases}:{}),...(governance?{governance}:{}),...(operations?{operations}:{}),...(specialty?{specialty}:{}),...(acceptance?{acceptance}:{}),...(planning?{planning}:{})};
 }
 export function record(d:Data,action:string,target:string):Data{return {...d,history:[{id:uid(),at:new Date().toISOString(),action,target},...d.history].slice(0,10000)};}
@@ -125,7 +125,7 @@ export function prepareRestore(current:Data,incoming:Data):Data{
  const operations=mergeOperations(current.operations,next.operations,{projects:next.projects});
  const specialty=mergeSpecialty(current.specialty,next.specialty,{projects:next.projects});
  const acceptance=mergeAcceptance(current.acceptance,next.acceptance);
- const planning=mergePlanning(current.planning,next.planning,next.projects);
+ const planning=mergePlanning(current.planning,next.planning,next.projects,releases);
  return validateData(record({...next,...(genre?{genreOriginals:genre}:{}),...(Object.keys(originals).length?{meetingOriginals:originals}:{}),...(meetings.length?{meetings}:{}),...(templates.length?{templates}:{}),...(releases.length?{releases}:{}),...(governance?{governance}:{}),...(operations?{operations}:{}),...(specialty?{specialty}:{}),...(acceptance?{acceptance}:{}),...(planning?{planning}:{})},'バックアップ復元','全体'));
 }
 export async function loadRecovery():Promise<Data|null>{
