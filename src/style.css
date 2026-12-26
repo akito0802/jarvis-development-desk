@@ -98,3 +98,9 @@ main[data-room="specs"] .spec-row,main[data-room="audit"] .spec-row{border-inlin
 main[data-room="tasks"] .task-card,main[data-room="versions"] .milestone-planner{border-top:2px solid var(--room-accent)}
 main[data-room="analysis"] .metric,main[data-room="home"] .metric{font-variant-numeric:tabular-nums}
 @media(max-width:500px){.network-viewport{max-height:330px}.network-panel .toolbar button{flex:1 1 20%}.command-shortcuts .toolbar{grid-template-columns:repeat(2,minmax(0,1fr))}.milestone-planner select[multiple]{min-height:100px}}
+
+/* Foundation 35: actual-vs-plan bars, bounded scroll and workspace visual hierarchy */
+.gantt-row .actual-bar{background:var(--good)}.work-dashboard .line progress{flex:1;min-width:0}.work-dashboard .council-stats>div{border-top:2px solid var(--accent)}
+.virtual-search{height:480px;overflow:auto;overscroll-behavior:contain}.virtual-search .virtual-hit{height:160px;margin:0;padding:10px 12px;border-radius:0;overflow:hidden}.virtual-hit h3,.virtual-hit p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;margin:4px 0}.virtual-hit button{min-height:42px}
+.app.light main[data-room] .panel{box-shadow:0 2px 8px #20354e0d}.app.dark main[data-room] .panel{box-shadow:0 2px 8px #0002}
+@media(max-width:500px){.work-dashboard .council-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.work-dashboard .line{flex-wrap:wrap}.virtual-search{height:440px}.gantt-row .gantt-track{min-width:0}}
