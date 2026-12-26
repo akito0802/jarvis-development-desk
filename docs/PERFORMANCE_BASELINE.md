@@ -13,3 +13,7 @@ Node v22.23.5、合成20,000作品。中央値 JSON49.316ms、作品復元43.207
 
 ## CI #27
 対象SHA 37f15e1aee9b309af40bac999a20eb7844832a3a、https://github.com/akito0802/jarvis-development-desk/actions/runs/51919717141 。20,000作品モデル中央値 JSON32.754ms、復元31.811ms、横断検索8.785ms、一覧検索4.331ms、抽出0.002ms。ブラウザ耐久シナリオ Chromium4.5秒/WebKit7.3秒。環境差あり。実機ではない。
+
+## CI #30
+64047776c2ee55b8631135ddb43b2ae9c15cdeba / https://github.com/akito0802/jarvis-development-desk/actions/runs/51920511204
+モデル中央値 JSON28.904ms、復元29.845ms、横断検索10.842ms、一覧検索5.758ms、抽出0.002ms。20,000作品ブラウザ耐久 Chromium4.7秒/WebKit7.4秒。環境差あり、実機ではない。

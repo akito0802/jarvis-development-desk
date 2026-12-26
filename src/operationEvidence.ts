@@ -1,5 +1,5 @@
-// Historical verified CI #27 only. No automatic acceptance or future-run success claims.
-export const operationBaseline={sha:'37f15e1aee9b309af40bac999a20eb7844832a3a',url:'https://github.com/akito0802/jarvis-development-desk/actions/runs/51919717141',unit:82,browser:78};
+// Historical verified CI #30 only. No automatic acceptance or future-run success claims.
+export const operationBaseline={sha:'64047776c2ee55b8631135ddb43b2ae9c15cdeba',url:'https://github.com/akito0802/jarvis-development-desk/actions/runs/51920511204',unit:92,browser:82};
 export const operationEvidence=[
   {
     "id": "home",
@@ -17,7 +17,8 @@ export const operationEvidence=[
     "tests": [
       "project create, edit, search, reload persistence, archive, trash and restore",
       "project list paginates persisted data and filters across every page",
-      "project edit cancellation and delete cancellation retain original record"
+      "project edit cancellation and delete cancellation retain original record",
+      "Q018-034 navigation focus moves to main content and project tabs expose state"
     ],
     "remaining": "大量データ実機速度未測定"
   },
@@ -71,7 +72,8 @@ export const operationEvidence=[
     "name": "品質保証",
     "tests": [
       "version roadmap and quality room preserve test and defect history",
-      "design room revision and approval history persists, release evidence and report export"
+      "design room revision and approval history persists, release evidence and report export",
+      "quality evidence coverage detects mixed repositories in visible release gate"
     ],
     "remaining": "手動申告・外部自動検証との区別"
   },
@@ -132,7 +134,8 @@ export const operationEvidence=[
     "tests": [
       "audit status filters and report export preserve 100 item records",
       "audit exact commit filtering and export distinguish unrecorded results",
-      "Q018-090 operation evidence export contains all 16 rooms and baseline SHA"
+      "Q018-090 operation evidence export contains all 16 rooms and baseline SHA",
+      "audit missing individual evidence filter retains full export"
     ],
     "remaining": "100項目の正式受入未完了"
   },
@@ -148,4 +151,4 @@ export const operationEvidence=[
     "remaining": "全異常系・実機未検証"
   }
 ];
-export function operationsMarkdown(){return ['# 全16管理室 操作証拠一覧','基準CI #27: '+operationBaseline.url,'対象SHA: '+operationBaseline.sha,'全160件合格。関連テストであり、全操作・受入合格ではない。',...operationEvidence.flatMap(r=>['## '+r.name,...r.tests.map(t=>'- '+t),'- 残課題：'+r.remaining])].join('\n')+'\n'}
+export function operationsMarkdown(){return ['# 全16管理室 操作証拠一覧','基準CI #30: '+operationBaseline.url,'対象SHA: '+operationBaseline.sha,'全174件合格。関連テストであり、全操作・受入合格ではない。',...operationEvidence.flatMap(r=>['## '+r.name,...r.tests.map(t=>'- '+t),'- 残課題：'+r.remaining])].join('\n')+'\n'}
