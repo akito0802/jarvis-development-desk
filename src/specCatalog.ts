@@ -1,0 +1,96 @@
+import type {Data} from './model.ts';
+import {specs,meetings} from './specs.ts';
+import type {Spec} from './specs.ts';
+import {recoveredOriginals} from './originals/recovered-q002-q011.ts';
+import {latestAcceptanceIndex} from './acceptance.ts';
+import {taskRows,isOpen,taskCounts} from './meeting.ts';
+export function resolveSpec(data:Data,s:Spec){
+ const q=s.id.slice(0,4),i=Number(s.id.slice(-3))-1;
+ const reference=s.name??recoveredOriginals[q]?.[i]??null;
+ const local=q==='Q003'?data.genreOriginals?.[i]:data.meetingOriginals?.[q]?.[i];
+ const conflict=local!==undefined&&reference!==null&&local!==reference;
+ return {...s,name:local??reference,reference,local:local??null,conflict,source:local!==undefined?(conflict?'端末原文（回収原文と不一致）':'ユーザー確認原文'):s.name!==null?'原文登録済み':reference!==null?'回収原文（端末原文未転記）':'原文未転記'};
+}
+export function catalogSummary(data:Data){const rows=specs.map(s=>resolveSpec(data,s));return {total:rows.length,reference:rows.filter(s=>s.reference!==null).length,missingReference:rows.filter(s=>s.reference===null).length,conflicts:rows.filter(s=>s.conflict).length,uniqueIds:new Set(rows.map(s=>s.id)).size}}
+export function catalogExport(data:Data,commit:string){if(!/^[a-f0-9]{40}$/i.test(commit))throw Error('40桁の対象SHAが必要');const index=latestAcceptanceIndex(data,commit),links=specificationTaskIndex(data);return {schema:1,kind:'specification-catalog',commit:commit.toLowerCase(),note:'正式採用、原文参照、手動受入申告を分離。外部証拠は未検証。',items:specs.map(s=>{const row=resolveSpec(data,s),e=index.get(s.id);return {...row,meeting:meetings.find(m=>m[0]===s.id.slice(0,4))?.[1]??'',acceptance:e??null,implementationProgress:specificationProgress(links.get(s.id)??[]),linkedTasks:(links.get(s.id)??[]).map(r=>({projectId:r.meeting.projectId,meetingId:r.meeting.id,topicId:r.topic.id,taskId:r.task.id,title:r.task.title,status:r.task.status,evidence:r.task.evidence??[]}))}})}}
+
+export const implementationLabels={unlinked:'未紐付け・未評価',planned:'計画中',active:'作業中／一部報告',reported:'全関連タスク実装報告済・未検証'} as const;
+export type ImplementationStatus=keyof typeof implementationLabels;
+export function specificationTaskIndex(data:Data){
+ const index=new Map<string,ReturnType<typeof taskRows>>();for(const row of taskRows(data.meetings??[]))for(const id of row.task.specIds??[]){const rows=index.get(id)??[];rows.push(row);index.set(id,rows)}return index;
+}
+export function specificationProgress(rows:ReturnType<typeof taskRows>){
+ const reported=rows.filter(r=>r.task.status==='reported').length;
+ const state:ImplementationStatus=!rows.length?'unlinked':reported===rows.length?'reported':rows.some(r=>r.task.status!=='planned')?'active':'planned';
+ return {state,total:rows.length,reported,implementationEvidence:rows.filter(r=>r.task.evidence?.some(e=>e.kind==='implementation')).length,failedTests:rows.filter(r=>(r.task.evidence??[]).filter(e=>e.kind==='test').reduce<{at:string;result:string}|undefined>((last,e)=>!last||Date.parse(e.at)>=Date.parse(last.at)?e:last,undefined)?.result==='fail').length};
+}
+export function specificationTotals(data:Data){const index=specificationTaskIndex(data);const totals={unlinked:0,planned:0,active:0,reported:0};for(const s of specs)totals[specificationProgress(index.get(s.id)??[]).state]++;return totals}
+export function commandQueue(data:Data){const counts=taskCounts(data);return {openTopics:(data.meetings??[]).flatMap(m=>m.topics).filter(isOpen).length,documentsPending:(data.governance?.documents??[]).filter(d=>!d.revisions.at(-1)?.approval).length,unfinishedTasks:counts.planned+counts.active,blockedTasks:counts.blocked}}
+
+export function filterSpecificationRows(data:Data,scope:string,query:string,state:string,evidence:string){
+ const index=specificationTaskIndex(data),q=query.normalize('NFKC').trim().toLowerCase();
+ return specs.filter(s=>!scope||s.id.startsWith(scope+'-')).map(s=>{const row=resolveSpec(data,s),progress=specificationProgress(index.get(s.id)??[]);return {...row,progress}}).filter(s=>(!q||[s.id,s.name,s.reference].join(' ').normalize('NFKC').toLowerCase().includes(q))&&(!state||s.progress.state===state)&&(!evidence||(evidence==='failed'?s.progress.failedTests>0:evidence==='missing'?s.progress.total>0&&s.progress.implementationEvidence<s.progress.total:evidence==='present'?s.progress.implementationEvidence>0:false)));
+}
+export function priorityQueue(data:Data){return taskRows(data.meetings??[]).filter(r=>r.task.status!=='reported').sort((a,b)=>'SABCD'.indexOf(a.task.priority??'A')-'SABCD'.indexOf(b.task.priority??'A')||a.task.title.localeCompare(b.task.title,'ja')).slice(0,20).map(r=>({id:r.task.id,title:r.task.title,priority:r.task.priority??'A',status:r.task.status,projectId:r.meeting.projectId}))}
+
+export function specificationDetail(data:Data,id:string,sha:string){if(!/^[a-f0-9]{40}$/i.test(sha))throw Error('40桁のSHAが必要');const s=specs.find(s=>s.id===id);if(!s)throw Error('仕様IDが存在しません');const rows=specificationTaskIndex(data).get(id)??[];return {spec:resolveSpec(data,s),progress:specificationProgress(rows),tasks:rows,acceptance:latestAcceptanceIndex(data,sha).get(id)??null,history:(data.acceptance??[]).filter(x=>x.specId===id).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))}}
+export function commandRiskQueue(data:Data){return taskRows(data.meetings??[]).filter(r=>r.task.status!=='reported'||(r.task.evidence??[]).filter(e=>e.kind==='test').reduce<{at:string;result:string}|undefined>((last,e)=>!last||Date.parse(e.at)>=Date.parse(last.at)?e:last,undefined)?.result==='fail').map(r=>({id:r.task.id,title:r.task.title,priority:r.task.priority??'A',status:r.task.status,failed:(r.task.evidence??[]).filter(e=>e.kind==='test').reduce<{at:string;result:string}|undefined>((last,e)=>!last||Date.parse(e.at)>=Date.parse(last.at)?e:last,undefined)?.result==='fail'})).sort((a,b)=>Number(b.failed)-Number(a.failed)||'SABCD'.indexOf(a.priority)-'SABCD'.indexOf(b.priority)||a.title.localeCompare(b.title,'ja')).slice(0,20)}
+
+export const specificationRiskLabels={failed:'不合格申告あり',blocked:'受入実施不能',unlinked:'未紐付け・未評価',unfinished:'関連タスク未完了',missingEvidence:'実装証拠不足',unverified:'対象SHAの受入未記録',reportedPass:'対象SHAの合格申告あり'} as const;
+export type SpecificationRisk=keyof typeof specificationRiskLabels;
+export function specificationRiskRows(data:Data,sha:string,scope=''){
+ if(!/^[a-f0-9]{40}$/i.test(sha))throw Error('40桁の対象SHAが必要');
+ const links=specificationTaskIndex(data),acceptance=latestAcceptanceIndex(data,sha);
+ return specs.filter(s=>!scope||s.id.startsWith(scope+'-')).map(s=>{
+  const spec=resolveSpec(data,s),progress=specificationProgress(links.get(s.id)??[]),manual=acceptance.get(s.id)??null;
+  const risks:SpecificationRisk[]=[];
+  if(progress.failedTests||manual?.result==='fail')risks.push('failed');
+  if(manual?.result==='blocked')risks.push('blocked');
+  if(progress.state==='unlinked')risks.push('unlinked');
+  else if(progress.state!=='reported')risks.push('unfinished');
+  if(progress.total>progress.implementationEvidence)risks.push('missingEvidence');
+  if(!manual)risks.push('unverified');
+  if(manual?.result==='pass')risks.push('reportedPass');
+  return {id:spec.id,name:spec.name,progress,manual,risks,taskIds:(links.get(s.id)??[]).map(r=>r.task.id)};
+ });
+}
+export function specificationRiskSummary(rows:ReturnType<typeof specificationRiskRows>){
+ const counts={failed:0,blocked:0,unlinked:0,unfinished:0,missingEvidence:0,unverified:0,reportedPass:0};
+ let needsReview=0;
+ for(const r of rows){for(const k of r.risks)counts[k]++;if(r.risks.some(k=>k!=='reportedPass'))needsReview++}
+ return {total:rows.length,needsReview,counts};
+}
+export function specificationRiskQueue(rows:ReturnType<typeof specificationRiskRows>,filter:SpecificationRisk|''){
+ const rank=(r:typeof rows[number])=>r.risks.includes('failed')?0:r.risks.includes('blocked')?1:r.risks.includes('unfinished')?2:r.risks.includes('missingEvidence')?3:r.risks.includes('unlinked')?4:r.risks.includes('unverified')?5:6;
+ return rows.filter(r=>filter?r.risks.includes(filter):r.risks.some(k=>k!=='reportedPass')).sort((a,b)=>rank(a)-rank(b)||a.id.localeCompare(b.id));
+}
+
+export function unlinkedMeetingSpecs(data:Data,mid:string,tid:string,q:string){
+ const meeting=(data.meetings??[]).find(m=>m.id===mid),topic=meeting?.topics.find(t=>t.id===tid),latest=topic?.decisions.at(-1);
+ if(!meeting||!topic||!latest||isOpen(topic))throw Error('確定済み議題を選択');
+ const group=specs.filter(s=>s.id.startsWith(q+'-'));if(!group.length)throw Error('正式仕様議題を選択');
+ const existing=new Set((topic.tasks??[]).filter(t=>t.decisionId===latest.id).flatMap(t=>t.specIds??[]));
+ const missing=group.filter(s=>!existing.has(s.id)).map(s=>s.id);
+ return {total:group.length,linked:group.length-missing.length,missing,available:Math.max(0,200-(topic.tasks?.length??0)),batch:missing.slice(0,Math.min(100,Math.max(0,200-(topic.tasks?.length??0))))};
+}
+export function specificationDependencies(data:Data,id:string){
+ const all=taskRows(data.meetings??[]),byId=new Map(all.map(r=>[r.task.id,r])),rows=all.filter(r=>r.task.specIds?.includes(id));
+ const result=new Map<string,{specId:string;taskId:string;projectId:string;status:string}>();
+ for(const r of rows)for(const dep of r.task.dependsOn??[]){const target=byId.get(dep);if(!target)continue;for(const specId of target.task.specIds??[]){if(specId===id)continue;const key=JSON.stringify([specId,dep]);result.set(key,{specId,taskId:dep,projectId:target.meeting.projectId,status:target.task.status});}}
+ return [...result.values()].sort((a,b)=>a.specId.localeCompare(b.specId)||a.taskId.localeCompare(b.taskId));
+}
+export function specificationRetestHistory(data:Data,id:string,sha:string){
+ if(!/^[a-f0-9]{40}$/i.test(sha))throw Error('40桁の対象SHAが必要');
+ const history=(data.acceptance??[]).filter(x=>x.specId===id&&x.commit===sha.toLowerCase()).sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
+ let failures=0,retests=0,awaiting=false;
+ for(const x of history){if(x.result==='fail'){failures++;awaiting=true}else if(x.result==='pass'&&awaiting){retests++;awaiting=false}}
+ return {history,failures,retests,awaiting};
+}
+export function projectProgressRows(data:Data,projectId:string){
+ const project=data.projects.find(p=>p.id===projectId);if(!project)throw Error('作品なし');
+ const rows=taskRows(data.meetings??[]).filter(r=>r.meeting.projectId===projectId),byId=new Map(rows.map(r=>[r.task.id,r.task]));
+ const tally=(tasks:typeof rows)=>({total:tasks.length,reported:tasks.filter(r=>r.task.status==='reported').length,linkedSpecs:new Set(tasks.flatMap(r=>r.task.specIds??[])).size,failed:tasks.filter(r=>specificationProgress([r]).failedTests>0).length});
+ const releases=(data.releases??[]).filter(r=>r.projectId===projectId).map(r=>{const ids=new Set(r.taskIds);const cases=r.cases.map(c=>c.runs.at(-1)?.result);return {id:r.id,name:r.name,stage:r.stage,...tally(rows.filter(x=>ids.has(x.task.id))),tests:cases.length,pass:cases.filter(x=>x==='pass').length,fail:cases.filter(x=>x==='fail').length,unrecorded:cases.filter(x=>!x).length,missingTaskRefs:r.taskIds.filter(id=>!byId.has(id)).length}});
+ const labels=[...new Set(rows.map(r=>r.task.version??''))].sort().map(label=>({label,...tally(rows.filter(r=>(r.task.version??'')===label))}));
+ return {projectId,name:project.name,...tally(rows),releases,labels};
+}
