@@ -213,3 +213,35 @@ test('specification detail isolates selected SHA and retains all history',()=>{c
 test('reported task with failed latest test remains in risk queue',()=>{const x=evidenceFixture();let d=setTaskStatus(x.d,x.mid,x.tid,x.taskId,'reported');d=appendTaskEvidence(d,x.mid,x.tid,x.taskId,'test','https://example.org/qa','Fail','fail');assert.equal(commandRiskQueue(d)[0].failed,true);d=appendTaskEvidence(d,x.mid,x.tid,x.taskId,'test','https://example.org/qa','Pass','pass');assert.equal(commandRiskQueue(d).length,0)});
 test('draft lock delegates critical section and unsupported fallback retains operation',async()=>{const calls:string[]=[];const manager={async request<T>(name:string,callback:()=>T|Promise<T>){calls.push(name);return callback()}};assert.equal(await withDraftLock(manager,()=>{calls.push('write');return 1}),1);assert.deepEqual(calls,['jdd-project-drafts-v1','write']);assert.equal(await withDraftLock(undefined,()=>2),2);await assert.rejects(withDraftLock(manager,()=>{throw Error('conflict')}))});
 test('initial matrix explicitly labels partial evidence and baseline run',()=>{const rows=initialImplementationMatrix();assert.equal(rows.filter(r=>r.individualPartial).length,55);assert.ok(rows.every(r=>r.baselineRun===verifiedBaseline.run&&r.formalAcceptance==='未判定'))});
+
+import {specificationRiskRows,specificationRiskSummary,specificationRiskQueue} from '../src/specCatalog.ts';
+test('all specification risks have unique rows and overlapping reasons do not inflate needs review',()=>{
+ const rows=specificationRiskRows(blank(),'a'.repeat(40)),summary=specificationRiskSummary(rows);
+ assert.equal(rows.length,2950);assert.equal(new Set(rows.map(r=>r.id)).size,2950);
+ assert.equal(summary.needsReview,2950);assert.equal(summary.counts.unlinked,2950);assert.equal(summary.counts.unverified,2950);
+ assert.equal(specificationRiskRows(blank(),'a'.repeat(40),'Q018').length,100);
+ assert.throws(()=>specificationRiskRows(blank(),'bad'));
+});
+test('selected SHA failure is prioritized and cannot be masked by other SHA pass',()=>{
+ const x=evidenceFixture();let d=setTaskSpecs(x.d,x.mid,x.tid,x.taskId,['Q018-064']);
+ d=appendAcceptance(d,'Q018-064','a'.repeat(40),'fail','fixture','https://example.org/qa');
+ d=appendAcceptance(d,'Q018-064','b'.repeat(40),'pass','fixture','https://example.org/qa');
+ const a=specificationRiskRows(d,'a'.repeat(40),'Q018'),b=specificationRiskRows(d,'b'.repeat(40),'Q018');
+ assert.equal(specificationRiskQueue(a,'')[0].id,'Q018-064');
+ assert.deepEqual(specificationRiskQueue(a,'failed').map(r=>r.id),['Q018-064']);
+ assert.equal(specificationRiskQueue(b,'failed').length,0);
+ const row=b.find(r=>r.id==='Q018-064')!;assert.ok(row.risks.includes('reportedPass'));assert.ok(row.risks.includes('unfinished'));assert.ok(row.risks.includes('missingEvidence'));assert.deepEqual(row.taskIds,[x.taskId]);
+});
+test('task failure stays actionable even with selected SHA pass and reported implementation',()=>{
+ const x=evidenceFixture();let d=setTaskSpecs(x.d,x.mid,x.tid,x.taskId,['Q018-064']);
+ d=setTaskStatus(d,x.mid,x.tid,x.taskId,'reported');
+ d=appendTaskEvidence(d,x.mid,x.tid,x.taskId,'test','https://example.org/qa','Fail','fail');
+ d=appendAcceptance(d,'Q018-064','a'.repeat(40),'pass','fixture','https://example.org/qa');
+ const row=specificationRiskRows(d,'a'.repeat(40),'Q018').find(r=>r.id==='Q018-064')!;
+ assert.ok(row.risks.includes('failed'));assert.ok(row.risks.includes('reportedPass'));assert.ok(row.risks.includes('missingEvidence'));assert.ok(!row.risks.includes('unfinished'));
+});
+test('blocked acceptance and missing acceptance are distinct and ordered',()=>{
+ const d=appendAcceptance(blank(),'Q018-100','a'.repeat(40),'blocked','fixture','https://example.org/qa');
+ const rows=specificationRiskRows(d,'A'.repeat(40),'Q018'),s=specificationRiskSummary(rows);
+ assert.equal(s.counts.blocked,1);assert.equal(s.counts.unverified,99);assert.equal(s.needsReview,100);assert.equal(specificationRiskQueue(rows,'')[0].id,'Q018-100');
+});
