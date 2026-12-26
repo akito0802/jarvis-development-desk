@@ -330,3 +330,32 @@ test('overdue uses strict day boundary and excludes completed or deleted records
  const x=evidenceFixture();let d=addMilestone(x.d,'test','Earlier','2027-01-01',[]);d=addMilestone(d,'test','Today','2027-01-02',[]);d=addMilestone(d,'test','Done','2027-01-01',[]);d=setMilestoneStatus(d,d.planning!.milestones[2].id,'done');d=addMilestone(d,'test','Deleted','2027-01-01',[]);d=deleteMilestone(d,d.planning!.milestones[3].id);
  assert.deepEqual(overdueMilestones(d.planning!,'2027-01-02').map(m=>m.title),['Earlier']);
 });
+
+import {reinstateSpecEdge,setMilestoneDependencies,milestoneCriticalPath} from '../src/planning.ts';
+import {backupDetail,auditStoredData} from '../src/model.ts';
+test('Q018-069 explicit dependency reinstatement survives stale restore and later removal wins',()=>{
+ const old=addSpecEdge(blank(),'Q018-001','Q018-002'),id=old.planning!.edges[0].id,removed=removeSpecEdge(old,id),again=reinstateSpecEdge(removed,id);
+ assert.equal(again.planning!.edges[0].revision,2);
+ for(const d of [prepareRestore(again,removed),prepareRestore(removed,again),prepareRestore(again,old)])assert.equal(d.planning!.edges[0].revision,2);
+ const latest=removeSpecEdge(again,id);assert.equal(latest.planning!.removedRevisions?.[id],3);
+ assert.equal(prepareRestore(latest,again).planning!.edges.length,0);assert.equal(prepareRestore(again,latest).planning!.edges.length,0);
+ const cycle=addSpecEdge(removed,'Q018-002','Q018-001');assert.throws(()=>reinstateSpecEdge(cycle,id),/循環/);
+});
+test('milestone dependency validates cycles and prerequisite deletion, calculates longest planned duration',()=>{
+ const x=evidenceFixture();let d=addMilestone(x.d,'test','A','2027-01-03',[],'2027-01-01');d=addMilestone(d,'test','B','2027-01-07',[],'2027-01-04');d=addMilestone(d,'test','C','2027-01-05',[],'2027-01-01');
+ const [a,b,c]=d.planning!.milestones;d=setMilestoneDependencies(d,b.id,[a.id]);assert.throws(()=>setMilestoneDependencies(d,a.id,[b.id]),/循環/);assert.throws(()=>deleteMilestone(d,a.id),/依存先/);
+ assert.deepEqual(milestoneCriticalPath(d.planning!,'test').path,[a.id,b.id]);assert.equal(milestoneCriticalPath(d.planning!,'test').days,7);
+ d=setMilestoneDependencies(d,b.id,[a.id,c.id]);assert.equal(milestoneCriticalPath(d.planning!,'test').conflicts.length,1);assert.equal(milestoneCriticalPath(d.planning!,'test').days,9);
+ assert.deepEqual(restoreProjectPackage(blank(),projectPackage(d,'test')).planning,d.planning);
+});
+test('critical path reports missing start instead of assuming a duration',()=>{
+ const x=evidenceFixture(),d=addMilestone(x.d,'test','Unscheduled','2027-01-01',[]);
+ assert.equal(milestoneCriticalPath(d.planning!,'test').days,null);assert.equal(milestoneCriticalPath(d.planning!,'test').missing,1);
+});
+test('Q018-069 effective restore preview includes tombstone suppression and audit rejects cycles',()=>{
+ const d=addSpecEdge(blank(),'Q018-001','Q018-002'),removed=removeSpecEdge(d,d.planning!.edges[0].id);
+ assert.equal(backupDetail(d,removed).find(r=>r.name==='仕様依存')?.removed,1);
+ assert.equal(backupDetail(removed,d).find(r=>r.name==='仕様依存')?.added,0);
+ assert.equal(auditStoredData(removed).ok,true);
+ assert.equal(auditStoredData({...d,planning:{edges:[...d.planning!.edges,{id:'Q018-002:Q018-001',from:'Q018-002',to:'Q018-001'}],milestones:[]}}).ok,false);
+});
