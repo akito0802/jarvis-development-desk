@@ -1,0 +1,13 @@
+import {performance} from 'node:perf_hooks';
+import {writeFileSync} from 'node:fs';
+import {blank,validateData,filterProjects} from '../src/model.ts';
+import {searchWorkspace,projectPackage,restoreProjectPackage,pageWindow} from '../src/workspace.ts';
+import assert from 'node:assert/strict';
+const stamp='2026-12-26T00:00:00Z';
+const data=validateData({...blank(),projects:Array.from({length:20000},(_,i)=>({id:'bench-'+i,name:'Benchmark '+String(i).padStart(5,'0'),description:'Synthetic fixture only',genres:['ゲーム'],priority:'A',status:'企画',url:'',createdAt:stamp,updatedAt:stamp,archived:false,deleted:false}))});
+const pack=projectPackage(data,'bench-0'),rest={...data,projects:data.projects.slice(1)};
+const json=JSON.stringify(data);
+const tests=[['validate_json_20000',()=>assert.equal(validateData(JSON.parse(json)).projects.length,20000)],['project_filter_last',()=>assert.equal(filterProjects(data,'19999','','active').length,1)],['workspace_search_last',()=>assert.equal(searchWorkspace(data,'19999','projects').length,1)],['project_page_400',()=>assert.equal(pageWindow(data.projects,400).items.length,50)],['scoped_restore_20000',()=>assert.equal(restoreProjectPackage(rest,pack).projects.length,20000)]] as const;
+const metrics=tests.map(([name,fn])=>{fn();const samples=Array.from({length:5},()=>{const t=performance.now();fn();return +(performance.now()-t).toFixed(3)});return {name,samples_ms:samples,median_ms:[...samples].sort((a,b)=>a-b)[2]}});
+const report={environment:'GitHub Actions Node model benchmark; synthetic data; not browser or real device',node:process.version,projects:20000,json_bytes:Buffer.byteLength(json),metrics};
+writeFileSync('performance-report.json',JSON.stringify(report,null,2));console.log('JDD_BENCHMARK='+JSON.stringify(report));

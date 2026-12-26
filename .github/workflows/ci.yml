@@ -27,6 +27,8 @@ jobs:
           echo "JDD_AUDIT_EXIT=$result" >> "$GITHUB_ENV"
           exit 0
       - run: npm test
+      - name: Measure synthetic 20000-project model workloads
+        run: node --experimental-strip-types scripts/benchmark.ts
       - run: npm run build
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:browser
@@ -43,6 +45,7 @@ jobs:
             playwright-report/
             test-results/
             dependency-audit.json
+            performance-report.json
             package-lock.json
           if-no-files-found: ignore
           retention-days: 7

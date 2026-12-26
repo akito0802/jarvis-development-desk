@@ -121,7 +121,7 @@ export function prepareRestore(current:Data,incoming:Data):Data{
  const operations=mergeOperations(current.operations,next.operations,{projects:next.projects});
  const specialty=mergeSpecialty(current.specialty,next.specialty,{projects:next.projects});
  const acceptance=mergeAcceptance(current.acceptance,next.acceptance);
- return record({...next,...(genre?{genreOriginals:genre}:{}),...(Object.keys(originals).length?{meetingOriginals:originals}:{}),...(meetings.length?{meetings}:{}),...(templates.length?{templates}:{}),...(releases.length?{releases}:{}),...(governance?{governance}:{}),...(operations?{operations}:{}),...(specialty?{specialty}:{}),...(acceptance?{acceptance}:{})},'バックアップ復元','全体');
+ return validateData(record({...next,...(genre?{genreOriginals:genre}:{}),...(Object.keys(originals).length?{meetingOriginals:originals}:{}),...(meetings.length?{meetings}:{}),...(templates.length?{templates}:{}),...(releases.length?{releases}:{}),...(governance?{governance}:{}),...(operations?{operations}:{}),...(specialty?{specialty}:{}),...(acceptance?{acceptance}:{})},'バックアップ復元','全体'));
 }
 export async function loadRecovery():Promise<Data|null>{
  const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction('state','readonly');const req=tx.objectStore('state').get('before-restore');req.onsuccess=()=>{try{resolve(req.result===undefined?null:validateData(req.result));}catch(e){reject(e);}};req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close();tx.onabort=()=>{db.close();reject(tx.error);};});

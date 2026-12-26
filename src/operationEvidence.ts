@@ -1,5 +1,5 @@
-// Historical verified CI #21 only. No automatic acceptance or future-run success claims.
-export const operationBaseline={sha:'ff8ffe144e3543d4566f869405962476816a370f',url:'https://github.com/akito0802/jarvis-development-desk/actions/runs/51907459114',unit:29,browser:48};
+// Historical verified CI #22 only. No automatic acceptance or future-run success claims.
+export const operationBaseline={sha:'2225e0bba60b5be934d5f4ae2b22e8dbb645b295',url:'https://github.com/akito0802/jarvis-development-desk/actions/runs/51907960517',unit:44,browser:52};
 export const operationEvidence=[
   {
     "id": "home",
@@ -115,7 +115,8 @@ export const operationEvidence=[
     "id": "search",
     "name": "横断検索",
     "tests": [
-      "workspace search and scoped backup export"
+      "workspace search and scoped backup export",
+      "Q018-047 Q018-058 scope search and navigate with normalized text"
     ],
     "remaining": "実機速度未測定"
   },
@@ -124,7 +125,8 @@ export const operationEvidence=[
     "name": "初期計画精査",
     "tests": [
       "audit status filters and report export preserve 100 item records",
-      "audit exact commit filtering and export distinguish unrecorded results"
+      "audit exact commit filtering and export distinguish unrecorded results",
+      "Q018-090 operation evidence export contains all 16 rooms and baseline SHA"
     ],
     "remaining": "100項目の正式受入未完了"
   },
@@ -138,4 +140,4 @@ export const operationEvidence=[
     "remaining": "全異常系・実機未検証"
   }
 ];
-export function operationsMarkdown(){return ['# 全16管理室 操作証拠一覧','基準CI #21: '+operationBaseline.url,'対象SHA: '+operationBaseline.sha,'全77件合格。関連テストであり、全操作・受入合格ではない。',...operationEvidence.flatMap(r=>['## '+r.name,...r.tests.map(t=>'- '+t),'- 残課題：'+r.remaining])].join('\n')+'\n'}
+export function operationsMarkdown(){return ['# 全16管理室 操作証拠一覧','基準CI #22: '+operationBaseline.url,'対象SHA: '+operationBaseline.sha,'全96件合格。関連テストであり、全操作・受入合格ではない。',...operationEvidence.flatMap(r=>['## '+r.name,...r.tests.map(t=>'- '+t),'- 残課題：'+r.remaining])].join('\n')+'\n'}

@@ -1,6 +1,7 @@
 import React from 'react';
 import {previewRepos,importRepos,parseGenreOriginals,addGenreOriginals,parseMeetingOriginals,addMeetingOriginals,ORIGINAL_COUNTS,PRIORITIES,STATUSES} from './model';
 import type {Data,RepoCandidate} from './model';
+import {compareGenreRecovery} from './recovered';
 type Props={data:Data;busy:boolean;commit:(d:Data,n:string)=>Promise<boolean>};
 export function RepoImport({data,busy,commit}:Props){
  const [input,setInput]=React.useState(''),[rows,setRows]=React.useState<RepoCandidate[]>([]),[selected,setSelected]=React.useState<number[]>([]),[genres,setGenres]=React.useState(''),[priority,setPriority]=React.useState('A'),[status,setStatus]=React.useState(''),[error,setError]=React.useState('');
@@ -11,7 +12,7 @@ export function RepoImport({data,busy,commit}:Props){
 export function GenreOriginalImport({data,busy,commit}:Props){
  const [input,setInput]=React.useState(''),[names,setNames]=React.useState<string[]>([]),[error,setError]=React.useState('');
  if(data.genreOriginals)return <section className="panel"><h2>Q003 ジャンル原文</h2><p>ユーザー確認済み：80/80件。上書き不可。JSONバックアップに含まれます。</p></section>;
- return <details className="panel"><summary>Q003の正式採用原文を登録（0/80）</summary><p>原文を入手した場合のみ、001：名称 から 080：名称まで1行ずつ貼り付けてください。正式採用一覧の代わりに推測で登録しないでください。</p><label>番号付き80ジャンル原文<textarea value={input} onChange={e=>{setInput(e.target.value);setNames([])}} maxLength={20000}/></label><button disabled={busy||!input.trim()} onClick={()=>{try{setNames(parseGenreOriginals(input));setError('')}catch(e){setNames([]);setError(String(e))}}}>原文形式を確認</button>{names.length===80&&<><ol className="import-list">{names.map((n,i)=><li key={i}>{n}</li>)}</ol><button disabled={busy} onClick={()=>{if(window.confirm('この80項目がQ003の正式採用原文であることを確認し、登録しますか？'))void commit(addGenreOriginals(data,names),'80ジャンル原文を登録しました')}}>正式原文として登録</button></>}{error&&<p role="alert">{error}</p>}</details>;
+ return <details className="panel"><summary>Q003の正式採用原文を登録（0/80）</summary><p>原文を入手した場合のみ、001：名称 から 080：名称まで1行ずつ貼り付けてください。正式採用一覧の代わりに推測で登録しないでください。</p><label>番号付き80ジャンル原文<textarea value={input} onChange={e=>{setInput(e.target.value);setNames([]);setError('')}} maxLength={20000}/></label><button disabled={busy||!input.trim()} onClick={()=>{try{setNames(parseGenreOriginals(input));setError('')}catch(e){setNames([]);setError(String(e))}}}>原文形式を確認</button>{names.length===80&&<><p>後半回収候補との一致：{compareGenreRecovery(names).filter(x=>x.matches).length}/38件（参考。候補の番号は未確定）</p><details><summary>候補と入力原文の差異</summary>{compareGenreRecovery(names).filter(x=>!x.matches).map(x=><p key={x.number}>{x.number}：候補 {x.candidate} ／ 入力 {x.input}</p>)}</details><ol className="import-list">{names.map((n,i)=><li key={i}>{n}</li>)}</ol><button disabled={busy} onClick={()=>{if(window.confirm('この80項目がQ003の正式採用原文であることを確認し、登録しますか？'))void commit(addGenreOriginals(data,names),'80ジャンル原文を登録しました')}}>正式原文として登録</button></>}{error&&<p role="alert">{error}</p>}</details>;
 }
 export function ConfirmDialog({title,body,action,cancel,busy}:{title:string;body:string;action:()=>void;cancel:()=>void;busy:boolean}){
  const ref=React.useRef<HTMLDialogElement>(null);

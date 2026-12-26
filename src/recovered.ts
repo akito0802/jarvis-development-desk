@@ -57,3 +57,46 @@ export const recoveredPrincipleSummaries=[
   "制作ツール独立性維持",
   "最終決定権は先生"
 ] as const;
+
+// Second retrieval: reported as Q003 043–080 by past-message search. Conflicts with positions in earlier candidate list; not verified original.
+export const recoveredGenreTail=[
+  "学術研究サイト",
+  "原典・文献アーカイブ",
+  "統計・分析サイト",
+  "資料管理システム",
+  "UI・UXデザイン",
+  "イラスト制作",
+  "キャラクターデザイン",
+  "背景イラスト制作",
+  "ロゴ・ブランド制作",
+  "アニメーション制作",
+  "映像・動画制作",
+  "3Dモデリング",
+  "3D空間・建築制作",
+  "ゲーム素材制作",
+  "音楽ジャケット制作",
+  "グラフィックデザイン",
+  "作詞・作曲",
+  "編曲",
+  "楽曲制作",
+  "レコーディング",
+  "ミックス・マスタリング",
+  "BGM制作",
+  "効果音制作",
+  "音響シミュレーター",
+  "楽器関連ツール",
+  "音楽理論・学習ツール",
+  "AI開発支援",
+  "AIエージェント管理",
+  "AIチーム開発",
+  "自然環境シミュレーション",
+  "社会シミュレーション",
+  "交通シミュレーション",
+  "科学・物理シミュレーション",
+  "自動化システム",
+  "データ分析",
+  "技術実験・プロトタイプ",
+  "生活・家計管理",
+  "個人用実用ツール"
+] as const;
+export function compareGenreRecovery(names:readonly string[]){return recoveredGenreTail.map((name,i)=>({number:i+43,candidate:name,input:names[i+42]??'',matches:names[i+42]===name}))}

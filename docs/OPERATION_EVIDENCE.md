@@ -74,3 +74,6 @@
 - download JSON, reject invalid import, confirm restore and retain data after reload
 - stale second tab cannot overwrite newer committed project data
 - 残課題：全異常系・実機未検証
+
+## 第16弾追補
+CI #22: 2225e0bba60b5be934d5f4ae2b22e8dbb645b295 / https://github.com/akito0802/jarvis-development-desk/actions/runs/51907960517 — 44単体・52ブラウザ全合格。上記の操作テストを再確認。横断検索の範囲指定、操作証拠出力、および13項目の個別単体試験が合格。全操作網羅・正式受入とは区別。
