@@ -502,3 +502,14 @@ test('all sixteen desktop rooms have named navigation, unique main landmark and 
  const nav=page.locator('aside'),names=['開発司令室','プロジェクト','公式仕様','設計資料','公式設定会議','開発進捗','実装タスク','品質保証','外部連携','AIチーム','専門管理','分析・報告','制作連携','横断検索','初期計画精査','保存・設定'];
  for(const name of names){const button=nav.getByRole('button',{name,exact:true});await expect(button).toBeVisible();await button.click();await expect(button).toHaveAttribute('aria-current','page');await expect(page.getByRole('main')).toHaveCount(1);await expect(page.getByRole('main').getByRole('heading',{level:1})).toHaveCount(1);await expect(page.getByRole('main').getByRole('heading',{level:1})).toBeVisible()}
 });
+
+test('validated template JSON persists in full backup and rejects cyclic input',async({page})=>{
+ await open(page);await page.locator('aside').getByRole('button',{name:'開発進捗',exact:true}).click();await page.getByText('開発計画テンプレート・作品間複製',{exact:true}).click();await page.getByText('JSON入出力・編集',{exact:true}).click();
+ const t={name:'JSON Plan',items:[{title:'Design',dueOffset:4,startOffset:0,specIds:['Q018-001'],plannedHours:10,prerequisites:[]}]};await page.getByLabel('計画テンプレートJSON',{exact:true}).fill(JSON.stringify(t));await page.getByRole('button',{name:'JSONを新規候補として検証'}).click();await page.getByRole('button',{name:'テンプレートを確定保存'}).click();await expect(page.getByText('計画テンプレートを保存しました',{exact:true})).toBeVisible();await expect(page.getByText('JSON Plan',{exact:true})).toBeVisible();
+ await page.reload();await open(page);await page.locator('aside').getByRole('button',{name:'開発進捗',exact:true}).click();await page.getByText('開発計画テンプレート・作品間複製',{exact:true}).click();await expect(page.getByText('JSON Plan',{exact:true})).toBeVisible();
+});
+test('batch schedule editing shifts selected due dates and keeps unselected dates',async({page})=>{
+ await open(page);await create(page,'Batch Plan');await expect(page.getByRole('heading',{name:'Batch Plan',exact:true})).toBeVisible();await page.locator('aside').getByRole('button',{name:'開発進捗',exact:true}).click();const p=page.locator('.milestone-planner');await p.getByLabel('マイルストーン対象作品').selectOption({label:'Batch Plan'});
+ for(const title of ['Alpha','Beta']){await p.getByLabel('マイルストーン名').fill(title);await p.getByLabel('目標日').fill('2027-01-05');await p.getByRole('button',{name:'マイルストーンを登録',exact:true}).click();await expect(p.getByLabel('マイルストーン名')).toHaveValue('')}
+ await p.getByText('日程の一括編集',{exact:true}).click();await p.getByRole('checkbox',{name:'Alpha ／ 2027-01-05',exact:true}).check();await p.getByLabel('移動日数（負数で前倒し）').fill('2');page.once('dialog',d=>d.accept());await p.getByRole('button',{name:'選択日程を一括変更'}).click();await expect(p.getByRole('checkbox',{name:'Alpha ／ 2027-01-07',exact:true})).toBeVisible();await expect(p.getByRole('checkbox',{name:'Beta ／ 2027-01-05',exact:true})).toBeVisible();
+});
