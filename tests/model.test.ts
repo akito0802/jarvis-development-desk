@@ -458,3 +458,32 @@ test('GitHub snapshot restricts origin and methods and preserves partial failure
  const h='a'.repeat(40),calls:string[]=[];const fake=async(input:RequestInfo|URL,init?:RequestInit)=>{const u=String(input);calls.push(u);assert.ok(u.startsWith('https://api.github.com/repos/example/repo'));assert.equal(init?.method,'GET');assert.equal(init?.credentials,'omit');assert.equal(init?.redirect,'error');const path=u.split('/repo')[2]??'';if(path.startsWith('/pages'))return new Response('',{status:403});let body:unknown={full_name:'example/repo',private:false};if(path.startsWith('/commits'))body=[{sha:h,commit:{message:'hello',committer:{date:'2027-01-01T00:00:00Z'}}}];if(path.startsWith('/branches'))body=[{name:'main',commit:{sha:h}}];if(path.startsWith('/pulls'))body=[{number:1,title:'PR',state:'open',head:{sha:h}}];if(path.startsWith('/actions/runs'))body={workflow_runs:[{id:1,name:'CI',status:'completed',conclusion:'failure',head_sha:h}]};return new Response(JSON.stringify(body),{status:200})};
  const s=await fetchSnapshot('https://github.com/example/repo',fake as typeof fetch);assert.equal(calls.length,6);assert.equal(s.commits[0].sha,h);assert.equal(s.runs[0].conclusion,'failure');assert.equal(s.pages,'');assert.match(s.errors.join(' '),/403/);assert.deepEqual(readSnapshotHistory(JSON.stringify([s])),[s]);assert.throws(()=>validateSnapshot({...s,pages:'javascript:alert(1)'}));await assert.rejects(()=>fetchSnapshot('https://evil.example/repo',fake as typeof fetch));
 });
+
+import {criticalPathAlternatives} from '../src/planning.ts';
+import {protectedRestoreConflicts,keepCurrentProtectedCandidate} from '../src/model.ts';
+test('equal critical chains count independently and enumeration is bounded',()=>{
+ const d=evidenceFixture().d;const base={projectId:'test',status:'planned' as const,specIds:[],start:'2027-01-01',due:'2027-01-02'};
+ const p={edges:[],milestones:[{...base,id:'a',title:'A'},{...base,id:'b',title:'B'},{...base,id:'c',title:'C',start:'2027-01-03',due:'2027-01-04',dependsOn:['a','b']}]};
+ const x=criticalPathAlternatives(p,'test',1);assert.equal(x.days,4);assert.equal(x.count,2);assert.equal(x.paths.length,1);assert.equal(criticalPathAlternatives(p,'test').paths.length,2);assert.equal(criticalPathAlternatives({...p,milestones:[{...p.milestones[0],start:undefined}]},'test').days,null);
+ const layered=Array.from({length:21},(_,i)=>[0,1].map(j=>({...base,id:'node-'+i+'-'+j,title:'Layer '+i,dependsOn:i?['node-'+(i-1)+'-0','node-'+(i-1)+'-1']:[]}))).flat();const large=criticalPathAlternatives({edges:[],milestones:layered},'test',3);assert.equal(large.capped,true);assert.equal(large.count,1000000);assert.equal(large.paths.length,3);
+});
+test('categorized plan templates retain category through validation and old revision restoration',()=>{
+ let d=addMilestone(evidenceFixture().d,'test','A','2027-01-05',[],'2027-01-01');const t={...makePlanTemplate(d,'test','Plan'),category:'ゲーム'};d=savePlanTemplate(d,t);const id=d.planning!.planTemplates![0].id;d=savePlanTemplate(d,{...t,category:'Web'},id);assert.equal(comparePlanTemplates(t,d.planning!.planTemplates![0].template).categoryChanged,true);d=restorePlanTemplateRevision(d,id,0);assert.equal(validateData(JSON.parse(JSON.stringify(d))).planning!.planTemplates![0].template.category,'ゲーム');
+});
+test('protected restore candidate preserves selected meeting and version records without mutation',()=>{
+ const x=evidenceFixture(),old=x.d,current={...old,meetings:old.meetings!.map(m=>({...m,title:'Current meeting'})),releases:old.releases!.map(r=>({...r,goal:'Current goal'}))};const before=JSON.stringify(current);const conflicts=protectedRestoreConflicts(current,old);assert.equal(conflicts.length,2);assert.throws(()=>keepCurrentProtectedCandidate(current,old,['meeting:'+x.mid]));const next=keepCurrentProtectedCandidate(current,old,['meeting:'+x.mid,'release:'+x.rid]);assert.equal(next.meetings![0].title,'Current meeting');assert.equal(next.releases![0].goal,'Current goal');assert.equal(JSON.stringify(current),before);
+});
+
+import {addReleaseCondition,recordReleaseCondition} from '../src/release.ts';
+import {makeWorkspaceBundle,inspectWorkspaceBundle} from '../src/workspaceBundle.ts';
+test('additional release conditions never replace the standard gate and persist manual history',()=>{
+ const x=evidenceFixture(),before=x.d;let d=addReleaseCondition(before,x.rid,'Device checks');const c=d.releases![0].conditions![0];assert.equal(releaseGate(d,d.releases![0]).checks.at(-1)?.ok,false);
+ assert.throws(()=>recordReleaseCondition(d,x.rid,c.id,true,''));
+ d=recordReleaseCondition(d,x.rid,c.id,true,'Manual evidence');assert.equal(releaseGate(d,d.releases![0]).checks.at(-1)?.ok,true);assert.equal(releaseGate(d,d.releases![0]).ready,false);
+ d=recordReleaseCondition(d,x.rid,c.id,false,'Regression');assert.equal(releaseGate(d,d.releases![0]).checks.at(-1)?.ok,false);assert.equal(validateData(JSON.parse(JSON.stringify(d))).releases![0].conditions![0].history.length,2);assert.throws(()=>prepareRestore(d,before));
+});
+test('combined workspace backup validates every section and reports restore conflict without writing',()=>{
+ const x=evidenceFixture(),map=new Map([['jdd-theme','light'],['unrelated-secret','excluded']]),storage={getItem:(k:string)=>map.get(k)??null},archive=makeWorkspaceBundle(x.d,storage);
+ assert.equal(archive.preferences.settings['jdd-theme'],'light');assert.ok(!JSON.stringify(archive).includes('unrelated-secret'));assert.equal(inspectWorkspaceBundle(archive,x.d).restoreError,'');
+ const current={...x.d,releases:x.d.releases!.map(r=>({...r,goal:'New goal'}))},before=JSON.stringify(current);assert.ok(inspectWorkspaceBundle(archive,current).restoreError);assert.equal(JSON.stringify(current),before);assert.throws(()=>inspectWorkspaceBundle({...archive,githubSnapshots:[{repo:'bad'}]},current));assert.throws(()=>inspectWorkspaceBundle({...archive,preferences:{schema:1,kind:'jdd-device-preferences',settings:{'unrelated-secret':'bad'}}},current));
+});

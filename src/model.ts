@@ -180,3 +180,20 @@ export function inspectBackupText(text:string){
  let raw:unknown;try{raw=JSON.parse(text)}catch(e){return {ok:false,category:'JSON構文',message:String(e),bytes}}
  try{const data=validateData(raw);return {ok:true,category:'整合性',message:'形式・参照・依存関係の検証合格。復元競合は別検査です。',bytes,projects:data.projects.length,milestones:data.planning?.milestones.length??0,templates:data.planning?.planTemplates?.length??0}}catch(e){return {ok:false,category:'保存形式・参照整合性',message:String(e),bytes}}
 }
+
+export function protectedRestoreConflicts(current:Data,incoming:Data){
+ const rows:{kind:string;id:string;name:string}[]=[...planningRestoreConflicts(current,incoming)];
+ function compare<T extends {id:string}>(kind:string,a:T[],b:T[],name:(x:T)=>string){const map=new Map(a.map(x=>[x.id,x]));for(const x of b){const old=map.get(x.id);if(old&&JSON.stringify(old)!==JSON.stringify(x))rows.push({kind,id:x.id,name:name(old)})}}
+ compare('meeting',current.meetings??[],incoming.meetings??[],x=>x.title);compare('release',current.releases??[],incoming.releases??[],x=>x.name);compare('document',current.governance?.documents??[],incoming.governance?.documents??[],x=>x.revisions.at(-1)?.title??x.id);
+ return rows
+}
+export function keepCurrentProtectedCandidate(current:Data,incoming:Data,selected:string[]):Data{
+ const valid=validateData(incoming),allowed=new Set(protectedRestoreConflicts(current,valid).map(x=>x.kind+':'+x.id)),keep=new Set(selected);if(!selected.length||keep.size!==selected.length||selected.some(x=>!allowed.has(x)))throw Error('競合選択不正');
+ function replace<T extends {id:string}>(kind:string,a:T[],b:T[]){const map=new Map(a.map(x=>[x.id,x]));return b.map(x=>keep.has(kind+':'+x.id)?map.get(x.id)!:x)}
+ const adjusted:Data={...valid};
+ if(valid.meetings)adjusted.meetings=replace('meeting',current.meetings??[],valid.meetings);
+ if(valid.releases)adjusted.releases=replace('release',current.releases??[],valid.releases);
+ if(valid.governance)adjusted.governance={...valid.governance,documents:replace('document',current.governance?.documents??[],valid.governance.documents)};
+ if(valid.planning)adjusted.planning={...valid.planning,milestones:replace('milestone',current.planning?.milestones??[],valid.planning.milestones),...(valid.planning.planTemplates?{planTemplates:replace('template',current.planning?.planTemplates??[],valid.planning.planTemplates)}:{})};
+ return prepareRestore(current,adjusted)
+}

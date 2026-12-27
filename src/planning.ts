@@ -107,7 +107,7 @@ export function summarizeMilestoneWork(rows:readonly Milestone[],today:string){
 }
 export function milestoneProgressHistory(m:Milestone){return (m.history??[]).filter(h=>h.work?.progress!==undefined).map(h=>({at:h.at,progress:h.work!.progress!}));}
 
-export type PlanTemplate={name:string;items:{title:string;startOffset?:number;dueOffset:number;specIds:string[];plannedHours?:number;prerequisites:number[]}[]};
+export type PlanTemplate={name:string;category?:string;items:{title:string;startOffset?:number;dueOffset:number;specIds:string[];plannedHours?:number;prerequisites:number[]}[]};
 const dayMS=86400000;
 function dateValue(s:string){if(!/^\d{4}-\d{2}-\d{2}$/.test(s)||!Number.isFinite(Date.parse(s))||new Date(s).toISOString().slice(0,10)!==s)throw Error('基準日不正');return Date.parse(s)}
 export function makePlanTemplate(d:Data,projectId:string,name:string):PlanTemplate{
@@ -116,7 +116,7 @@ export function makePlanTemplate(d:Data,projectId:string,name:string):PlanTempla
 }
 export function applyPlanTemplate(d:Data,projectId:string,input:unknown,anchor:string):Data{
  if(!d.projects.some(p=>p.id===projectId&&!p.archived&&!p.deleted))throw Error('複製先作品不正');
- const raw=obj(input);str(raw.name,100);const rows=list(raw.items,200);if(!rows.length)throw Error('テンプレート空');const base=dateValue(anchor),ids=rows.map(()=>crypto.randomUUID()),p=d.planning??emptyPlanning();
+ const raw=validatePlanTemplate(input);const rows=list(raw.items,200);if(!rows.length)throw Error('テンプレート空');const base=dateValue(anchor),ids=rows.map(()=>crypto.randomUUID()),p=d.planning??emptyPlanning();
  function date(offset:unknown){if(typeof offset!=='number'||!Number.isSafeInteger(offset)||offset<0||offset>36500)throw Error('日程オフセット不正');return new Date(base+offset*dayMS).toISOString().slice(0,10)}
  const milestones=rows.map((item,i)=>{const x=obj(item),prerequisites=list(x.prerequisites,200).map(v=>{if(typeof v!=='number'||!Number.isSafeInteger(v)||v<0||v>=ids.length||v===i)throw Error('テンプレート前提不正');return ids[v]});return {id:ids[i],projectId,title:str(x.title,200),due:date(x.dueOffset),...(x.startOffset!==undefined?{start:date(x.startOffset)}:{}),status:'planned' as const,specIds:list(x.specIds,2950).map(v=>str(v,30)),dependsOn:prerequisites,...(x.plannedHours!==undefined?{work:validateWork({plannedHours:x.plannedHours})}:{})}});
  return set(d,{...p,milestones:[...p.milestones,...milestones]});
@@ -128,7 +128,7 @@ export function validatePlanTemplate(input:unknown):PlanTemplate{
  const x=obj(input),name=str(x.name,100),raw=list(x.items,200);if(!raw.length)throw Error('テンプレート空');
  const offset=(v:unknown)=>{if(typeof v!=='number'||!Number.isSafeInteger(v)||v<0||v>36500)throw Error('日程オフセット不正');return v};
  const items=raw.map((v,i)=>{const m=obj(v),dueOffset=offset(m.dueOffset),startOffset=m.startOffset===undefined?undefined:offset(m.startOffset);if(startOffset!==undefined&&startOffset>dueOffset)throw Error('開始日不正');const specIds=list(m.specIds,2950).map(x=>str(x,30));if(new Set(specIds).size!==specIds.length||specIds.some(id=>!officialIds.has(id)))throw Error('テンプレート仕様ID不正');const prerequisites=list(m.prerequisites,200).map(v=>{if(typeof v!=='number'||!Number.isSafeInteger(v)||v<0||v>=raw.length||v===i)throw Error('テンプレート前提不正');return v});if(new Set(prerequisites).size!==prerequisites.length)throw Error('前提重複');return {title:str(m.title,200),dueOffset,...(startOffset!==undefined?{startOffset}:{}),specIds,prerequisites,...(m.plannedHours!==undefined?{plannedHours:validateWork({plannedHours:m.plannedHours}).plannedHours}:{})}});
- const degrees=items.map(m=>m.prerequisites.length),out=items.map(()=>[] as number[]);items.forEach((m,i)=>m.prerequisites.forEach(j=>out[j].push(i)));const q=degrees.flatMap((v,i)=>v===0?[i]:[]);for(let i=0;i<q.length;i++)for(const j of out[q[i]])if(--degrees[j]===0)q.push(j);if(q.length!==items.length)throw Error('テンプレート依存循環');return {name,items};
+ const degrees=items.map(m=>m.prerequisites.length),out=items.map(()=>[] as number[]);items.forEach((m,i)=>m.prerequisites.forEach(j=>out[j].push(i)));const q=degrees.flatMap((v,i)=>v===0?[i]:[]);for(let i=0;i<q.length;i++)for(const j of out[q[i]])if(--degrees[j]===0)q.push(j);if(q.length!==items.length)throw Error('テンプレート依存循環');return {name,...(x.category!==undefined?{category:str(x.category,60)}:{}),items};
 }
 export function validatePlanLibrary(input:unknown):StoredPlanTemplate[]{const seen=new Set<string>();return list(input,100).map(v=>{const x=obj(v),id=str(x.id,100);if(seen.has(id))throw Error('テンプレートID重複');seen.add(id);if(x.deleted!==undefined&&typeof x.deleted!=='boolean')throw Error('テンプレート削除状態不正');const history=list(x.history,20).map(v=>{const h=obj(v),at=str(h.at,40);if(!Number.isFinite(Date.parse(at)))throw Error('テンプレート履歴日時不正');return {at,template:validatePlanTemplate(h.template)}});return {id,template:validatePlanTemplate(x.template),history,...(x.deleted?{deleted:true}:{})}})}
 export function savePlanTemplate(d:Data,input:unknown,id?:string){const p=d.planning??emptyPlanning(),rows=p.planTemplates??[],template=validatePlanTemplate(input);if(id){const old=rows.find(t=>t.id===id&&!t.deleted);if(!old)throw Error('テンプレートなし');if(old.history.length>=20)throw Error('履歴上限20件');return set(d,{...p,planTemplates:rows.map(t=>t.id===id?{...t,template,history:[...t.history,{at:new Date().toISOString(),template:t.template}]}:t)})}return set(d,{...p,planTemplates:[...rows,{id:crypto.randomUUID(),template,history:[]}]})}
@@ -144,5 +144,19 @@ export function milestoneSlack(p:Planning,projectId:string){const rows=p.milesto
 
 export function restorePlanTemplate(d:Data,id:string){const p=d.planning??emptyPlanning(),rows=p.planTemplates??[];if(!rows.some(t=>t.id===id&&t.deleted))throw Error('削除済みテンプレートなし');return set(d,{...p,planTemplates:rows.map(t=>t.id===id?{...t,deleted:undefined}:t)})}
 export function restorePlanTemplateRevision(d:Data,id:string,index:number){const t=d.planning?.planTemplates?.find(t=>t.id===id&&!t.deleted);if(!t||!Number.isSafeInteger(index)||!t.history[index])throw Error('テンプレート旧版なし');return savePlanTemplate(d,t.history[index].template,id)}
-export function comparePlanTemplates(a:PlanTemplate,b:PlanTemplate){const rows:{index:number;fields:string[]}[]=[];for(let i=0;i<Math.max(a.items.length,b.items.length);i++){const x=a.items[i],y=b.items[i];if(!x||!y){rows.push({index:i,fields:[x?'除外':'追加']});continue}const fields=(['title','startOffset','dueOffset','specIds','plannedHours','prerequisites'] as const).filter(k=>JSON.stringify(x[k])!==JSON.stringify(y[k]));if(fields.length)rows.push({index:i,fields})}return {nameChanged:a.name!==b.name,rows}}
+export function comparePlanTemplates(a:PlanTemplate,b:PlanTemplate){const rows:{index:number;fields:string[]}[]=[];for(let i=0;i<Math.max(a.items.length,b.items.length);i++){const x=a.items[i],y=b.items[i];if(!x||!y){rows.push({index:i,fields:[x?'除外':'追加']});continue}const fields=(['title','startOffset','dueOffset','specIds','plannedHours','prerequisites'] as const).filter(k=>JSON.stringify(x[k])!==JSON.stringify(y[k]));if(fields.length)rows.push({index:i,fields})}return {nameChanged:a.name!==b.name,categoryChanged:a.category!==b.category,rows}}
 export function batchMilestoneStatus(d:Data,projectId:string,ids:string[],status:Milestone['status']){return batchChangeMilestones(d,projectId,ids,'status',m=>({...m,status}))}
+
+/** Count equal longest dependency chains by dynamic programming; enumerate only a bounded sample. */
+export function criticalPathAlternatives(p:Planning,projectId:string,limit=20){
+ if(!Number.isSafeInteger(limit)||limit<1||limit>50)throw Error('経路表示上限不正');
+ const rows=p.milestones.filter(m=>!m.deleted&&m.projectId===projectId),missing=rows.filter(m=>!m.start).length;
+ if(missing||!rows.length)return {days:missing?null:0,count:0,capped:false,paths:[] as string[][],missing};
+ const byId=new Map(rows.map(m=>[m.id,m])),degree=new Map(rows.map(m=>[m.id,m.dependsOn?.length??0])),out=new Map<string,string[]>(),score=new Map<string,number>(),counts=new Map<string,number>(),prev=new Map<string,string[]>(),CAP=1000000;
+ for(const m of rows)for(const id of m.dependsOn??[]){if(!byId.has(id))throw Error('前提参照不正');const a=out.get(id)??[];a.push(m.id);out.set(id,a)}
+ const q=rows.filter(m=>!degree.get(m.id)).map(m=>m.id);for(const id of q)counts.set(id,1);
+ for(let i=0;i<q.length;i++){const id=q[i],m=byId.get(id)!;const n=(score.get(id)??0)+(Date.parse(m.due)-Date.parse(m.start!))/86400000+1;score.set(id,n);for(const next of out.get(id)??[]){const before=score.get(next)??-1;if(n>before){score.set(next,n);prev.set(next,[id]);counts.set(next,counts.get(id)!)}else if(n===before){prev.get(next)!.push(id);counts.set(next,Math.min(CAP+1,(counts.get(next)??0)+counts.get(id)!))}degree.set(next,degree.get(next)!-1);if(!degree.get(next))q.push(next)}}
+ if(q.length!==rows.length)throw Error('依存循環');const days=Math.max(...score.values()),ends=q.filter(id=>score.get(id)===days),raw=ends.reduce((n,id)=>Math.min(CAP+1,n+(counts.get(id)??0)),0),paths:string[][]=[];
+ for(const end of ends){if(paths.length>=limit)break;const stack:{id:string;index:number}[]=[{id:end,index:0}];while(stack.length&&paths.length<limit){const top=stack[stack.length-1],parents=prev.get(top.id)??[];if(!parents.length){paths.push(stack.map(x=>x.id).reverse());stack.pop()}else if(top.index>=parents.length)stack.pop();else stack.push({id:parents[top.index++],index:0})}}
+ return {days,count:Math.min(CAP,raw),capped:raw>CAP,paths,missing}
+}
