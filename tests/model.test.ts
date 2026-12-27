@@ -522,3 +522,11 @@ test('specification defect ledger distinguishes explicit and task links, dedupli
  d=addBug(d,x.rid,'Both links','major',caseId,'Report',['Q018-064','Q018-065']);const b=d.releases![0].bugs[0];assert.equal(specificationDefectRows(d,'Q018-064')[0].explicit,true);assert.equal(specificationDefectRows(d,'Q018-064')[0].viaTask,true);assert.equal(specificationDefectRows(d,'Q018-065')[0].viaTask,false);assert.equal(specificationOpenDefectCounts(d).get('Q018-064'),1);assert.ok(specificationRiskRows(d,'a'.repeat(40),'Q018').find(r=>r.id==='Q018-065')!.risks.includes('openDefect'));assert.equal(specificationDetail(d,'Q018-065','a'.repeat(40)).defects[0].bugId,b.id);
  const saved=JSON.stringify(d);assert.throws(()=>addBug(d,x.rid,'Unknown','major','','Report',['Q999-001']));assert.throws(()=>addBug(d,x.rid,'Duplicate','major','','Report',['Q018-064','Q018-064']));assert.equal(JSON.stringify(d),saved);assert.deepEqual(validateData(JSON.parse(saved)).releases![0].bugs[0].specIds,['Q018-064','Q018-065']);assert.deepEqual(projectPackage(d,'test').releases![0].bugs[0].specIds,['Q018-064','Q018-065']);
 });
+
+import {classifySaveFailure} from '../src/model.ts';
+test('save failure diagnostics distinguish browser quota, permission and concurrent data failures',()=>{
+ assert.equal(classifySaveFailure(new DOMException('fixture','QuotaExceededError')).kind,'quota');
+ assert.equal(classifySaveFailure(new DOMException('fixture','SecurityError')).kind,'access');
+ assert.equal(classifySaveFailure(new Error('別のタブでデータが更新されました。再読み込みしてください。')).kind,'conflict');
+ assert.equal(classifySaveFailure(new Error('generic')).kind,'other');
+});
