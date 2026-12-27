@@ -1,4 +1,5 @@
 import type {Data} from './model.ts';
+import {specificationDefectRows} from './release.ts';
 import {specs,meetings} from './specs.ts';
 import type {Spec} from './specs.ts';
 import {recoveredOriginals} from './originals/recovered-q002-q011.ts';
@@ -33,7 +34,7 @@ export function filterSpecificationRows(data:Data,scope:string,query:string,stat
 }
 export function priorityQueue(data:Data){return taskRows(data.meetings??[]).filter(r=>r.task.status!=='reported').sort((a,b)=>'SABCD'.indexOf(a.task.priority??'A')-'SABCD'.indexOf(b.task.priority??'A')||a.task.title.localeCompare(b.task.title,'ja')).slice(0,20).map(r=>({id:r.task.id,title:r.task.title,priority:r.task.priority??'A',status:r.task.status,projectId:r.meeting.projectId}))}
 
-export function specificationDetail(data:Data,id:string,sha:string){if(!/^[a-f0-9]{40}$/i.test(sha))throw Error('40桁のSHAが必要');const s=specs.find(s=>s.id===id);if(!s)throw Error('仕様IDが存在しません');const rows=specificationTaskIndex(data).get(id)??[];return {spec:resolveSpec(data,s),progress:specificationProgress(rows),tasks:rows,acceptance:latestAcceptanceIndex(data,sha).get(id)??null,history:(data.acceptance??[]).filter(x=>x.specId===id).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))}}
+export function specificationDetail(data:Data,id:string,sha:string){if(!/^[a-f0-9]{40}$/i.test(sha))throw Error('40桁のSHAが必要');const s=specs.find(s=>s.id===id);if(!s)throw Error('仕様IDが存在しません');const rows=specificationTaskIndex(data).get(id)??[];return {spec:resolveSpec(data,s),progress:specificationProgress(rows),tasks:rows,defects:specificationDefectRows(data,id),acceptance:latestAcceptanceIndex(data,sha).get(id)??null,history:(data.acceptance??[]).filter(x=>x.specId===id).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))}}
 export function commandRiskQueue(data:Data){return taskRows(data.meetings??[]).filter(r=>r.task.status!=='reported'||(r.task.evidence??[]).filter(e=>e.kind==='test').reduce<{at:string;result:string}|undefined>((last,e)=>!last||Date.parse(e.at)>=Date.parse(last.at)?e:last,undefined)?.result==='fail').map(r=>({id:r.task.id,title:r.task.title,priority:r.task.priority??'A',status:r.task.status,failed:(r.task.evidence??[]).filter(e=>e.kind==='test').reduce<{at:string;result:string}|undefined>((last,e)=>!last||Date.parse(e.at)>=Date.parse(last.at)?e:last,undefined)?.result==='fail'})).sort((a,b)=>Number(b.failed)-Number(a.failed)||'SABCD'.indexOf(a.priority)-'SABCD'.indexOf(b.priority)||a.title.localeCompare(b.title,'ja')).slice(0,20)}
 
 export const specificationRiskLabels={failed:'不合格申告あり',blocked:'受入実施不能',unlinked:'未紐付け・未評価',unfinished:'関連タスク未完了',missingEvidence:'実装証拠不足',unverified:'対象SHAの受入未記録',reportedPass:'対象SHAの合格申告あり'} as const;
