@@ -163,3 +163,5 @@ main[data-room="settings"] .panel{border-inline-start:2px solid var(--room-accen
 .app a{color:var(--accent);text-underline-offset:3px}
 .room-context .secondary{min-height:44px}
 @media(max-width:500px){.room-context{padding:12px;gap:8px}.room-context .room-context-head{grid-template-columns:34px minmax(0,1fr);gap:8px}.room-context .room-index{width:34px;height:34px;font-size:18px}.room-context .room-context-mode{display:none}.room-context-stats{gap:4px}.room-context-stats>div{padding:8px 6px}.room-context-stats dt{font-size:10px}.room-context-stats dd{font-size:16px}.room-context-guide summary{min-height:44px;display:list-item;padding-block:12px}.room-context-guide .toolbar>button{flex:1 1 40%}}
+
+.specification-coverage .coverage-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.specification-coverage .coverage-grid .entry-card{margin:0;padding:12px;min-width:0}.specification-coverage .coverage-grid p{margin:5px 0}.specification-coverage>summary{font-weight:650;line-height:1.5}.specification-coverage textarea{width:100%}@media(max-width:600px){.specification-coverage .coverage-grid{grid-template-columns:minmax(0,1fr)}}
