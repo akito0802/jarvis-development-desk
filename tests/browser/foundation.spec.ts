@@ -528,3 +528,17 @@ test('invalid backup inspection never overwrites current project data',async({pa
 test('two tabs save independent backup generations without dropping either',async({page,context})=>{
  await open(page);await settings(page);const other=await context.newPage();await open(other);await settings(other);const a=page.getByRole('button',{name:'確定データの世代を保存',exact:true}),b=other.getByRole('button',{name:'確定データの世代を保存',exact:true});await Promise.all([a.click(),b.click()]);await expect(page.getByText('確定データの世代保存が完了しました',{exact:true})).toBeVisible();await expect(other.getByText('確定データの世代保存が完了しました',{exact:true})).toBeVisible();await page.getByRole('button',{name:'世代一覧を読み込む'}).click();await expect(page.getByRole('button',{name:'この世代の復元をプレビュー'})).toHaveCount(2);await other.close();
 });
+
+test('all management rooms expose individual workspace identity in both themes on mobile',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await open(page);
+ const names=['開発司令室','プロジェクト','公式仕様','設計資料','公式設定会議','開発進捗','実装タスク','品質保証','外部連携','AIチーム','専門管理','分析・報告','制作連携','横断検索','初期計画精査','保存・設定'];
+ const menu=page.getByRole('button',{name:'管理室メニュー',exact:true});
+ for(const theme of ['dark','light']){if(theme==='light')await page.locator('header').getByRole('button',{name:'テーマ切替',exact:true}).click();
+ for(let i=0;i<names.length;i++){await menu.click();await page.locator('aside').getByRole('button',{name:names[i],exact:true}).click();const p=page.locator('main .room-context');await expect(p).toBeVisible();await expect(p.locator('.room-index')).toHaveText(String(i+1).padStart(2,'0'));await expect(page.locator('main h1')).toHaveCount(1);await expect(page.locator('main h1')).toBeVisible();}}
+});
+test('optional project virtualization renders a bounded window and opens exact record',async({page})=>{
+ await open(page);await settings(page);const stamp='2026-12-26T00:00:00Z';
+ const projects=Array.from({length:80},(_,i)=>({id:'virtual-'+i,name:'Virtual '+String(i).padStart(3,'0'),description:'Synthetic fixture',genres:['ゲーム'],priority:'A',status:'企画',url:'',createdAt:stamp,updatedAt:stamp,archived:false,deleted:false}));
+ await page.getByLabel('JSONファイル選択',{exact:true}).setInputFiles({name:'virtual.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema:1,projects,history:[]}))});await page.getByRole('button',{name:'復元する',exact:true}).click();await confirm(page);await expect(page.getByText(/登録 80 件/)).toBeVisible();
+ await page.locator('aside').getByRole('button',{name:'プロジェクト',exact:true}).click();await page.getByRole('checkbox',{name:'作品一覧の省描画モード'}).check();await expect(page.locator('.project-virtual-row')).toHaveCount(10);await page.locator('.project-virtual-viewport').evaluate(el=>el.scrollTop=el.scrollHeight);await expect(page.getByRole('button',{name:'Virtual 079の詳細を開く'})).toBeVisible();await page.getByRole('button',{name:'Virtual 079の詳細を開く'}).click();await expect(page.locator('.project')).toHaveCount(1);await expect(page.getByRole('heading',{name:'Virtual 079',exact:true})).toBeVisible();
+});
