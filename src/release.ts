@@ -66,3 +66,10 @@ export function specificationDefectRows(d:Data,id:string){
  return explicit||viaTask?[{releaseId:r.id,projectId:r.projectId,version:r.name,bugId:b.id,title:b.title,severity:b.severity,state:b.history.at(-1)!.state,explicit,viaTask}]:[]
  })})
 }
+
+/** Index open defect counts once across explicit and test-task specification links. */
+export function specificationOpenDefectCounts(d:Data){
+ const tasks=new Map(taskRows(d.meetings??[]).map(r=>[r.task.id,r.task])),counts=new Map<string,number>();
+ for(const r of d.releases??[]){const cases=new Map(r.cases.map(c=>[c.id,c]));for(const b of r.bugs){if(b.history.at(-1)?.state==='retested')continue;const t=tasks.get(cases.get(b.testId)?.taskId??'');for(const id of new Set([...(b.specIds??[]),...(t?.specIds??[])]))counts.set(id,(counts.get(id)??0)+1)}}
+ return counts
+}
