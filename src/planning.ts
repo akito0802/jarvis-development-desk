@@ -165,3 +165,11 @@ export function criticalPathAlternatives(p:Planning,projectId:string,limit=20){
 export function editMilestoneSchedule(d:Data,id:string,start:string,due:string){
  return changeMilestone(d,id,'edit',m=>({...m,start:start||undefined,due}));
 }
+
+/** Atomically assign a release and optionally append specification IDs to selected milestones. */
+export function batchMilestoneDetails(d:Data,projectId:string,ids:string[],patch:{releaseId?:string;appendSpecIds?:string[]}){
+ if(patch.releaseId===undefined&&!patch.appendSpecIds?.length)throw Error('一括変更項目なし');
+ if(patch.appendSpecIds&&(new Set(patch.appendSpecIds).size!==patch.appendSpecIds.length||patch.appendSpecIds.some(id=>!officialIds.has(id))))throw Error('正式仕様ID不正');
+ if(patch.releaseId&&!d.releases?.some(r=>r.id===patch.releaseId&&r.projectId===projectId))throw Error('関連版参照不正');
+ return batchChangeMilestones(d,projectId,ids,'edit',m=>({...m,...(patch.releaseId!==undefined?{releaseId:patch.releaseId||undefined}:{}),...(patch.appendSpecIds?.length?{specIds:[...new Set([...m.specIds,...patch.appendSpecIds])]}:{})}))
+}
