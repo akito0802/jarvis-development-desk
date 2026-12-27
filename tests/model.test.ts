@@ -504,3 +504,9 @@ test('snapshot history restore preserves existing observations and rejects confl
  const map=new Map([[SNAPSHOT_HISTORY_KEY,JSON.stringify([base])]]),storage={getItem:(k:string)=>map.get(k)??null,setItem:(k:string,v:string)=>{map.set(k,v)}};
  assert.equal(restoreSnapshotHistory(storage,[next,base]),2);const before=map.get(SNAPSHOT_HISTORY_KEY);assert.throws(()=>restoreSnapshotHistory(storage,[{...base,errors:['changed']}]));assert.equal(map.get(SNAPSHOT_HISTORY_KEY),before);assert.throws(()=>mergeSnapshotHistory([base],Array.from({length:10},(_,i)=>({...base,at:'2027-02-'+String(i+1).padStart(2,'0')+'T00:00:00Z'}))));assert.equal(restoreSnapshotHistory(storage,[next]),2);
 });
+
+import {inspectGenerationRecords} from '../src/model.ts';
+test('mixed corrupt stored generations can expose only valid independent records without mutation',()=>{
+ const valid={id:'good',at:'2027-01-01T00:00:00Z',data:evidenceFixture().d},raw=[valid,{id:'bad',at:'bad',data:{}},{id:'other',at:valid.at,data:{schema:1,projects:[],history:[]}}],before=JSON.stringify(raw);const result=inspectGenerationRecords(raw);
+ assert.equal(result.rows.filter(x=>x.ok).length,2);assert.equal(result.rows[1].generation,undefined);assert.equal(result.rows[0].generation?.data.projects[0].id,'test');assert.equal(JSON.stringify(raw),before);assert.equal(inspectGenerationRecords([valid,valid]).rows.filter(x=>x.ok).length,0);assert.ok(inspectGenerationRecords([valid,valid,valid,valid]).error);
+});
