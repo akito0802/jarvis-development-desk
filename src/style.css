@@ -104,3 +104,20 @@ main[data-room="analysis"] .metric,main[data-room="home"] .metric{font-variant-n
 .virtual-search{height:480px;overflow:auto;overscroll-behavior:contain}.virtual-search .virtual-hit{height:160px;margin:0;padding:10px 12px;border-radius:0;overflow:hidden}.virtual-hit h3,.virtual-hit p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:1;overflow:hidden;margin:4px 0}.virtual-hit button{min-height:42px}
 .app.light main[data-room] .panel{box-shadow:0 2px 8px #20354e0d}.app.dark main[data-room] .panel{box-shadow:0 2px 8px #0002}
 @media(max-width:500px){.work-dashboard .council-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.work-dashboard .line{flex-wrap:wrap}.virtual-search{height:440px}.gantt-row .gantt-track{min-width:0}}
+
+/* Round 38: configurable workspace and accessible interaction refinements */
+.widget-config-row{display:grid;grid-template-columns:24px minmax(0,1fr) 44px 44px;gap:8px}.widget-config-row label{flex-direction:row;align-items:center;min-width:0}.widget-config-row button{padding:6px}.drag-handle{cursor:grab;touch-action:pan-y;color:var(--muted);font-size:22px;text-align:center;user-select:none}.drag-handle:active{cursor:grabbing}.widget-config-row:focus-within{outline:1px solid var(--accent);outline-offset:2px;border-radius:6px}.command-widgets>details>summary:focus-visible,main details>summary:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.app input[type=checkbox]{accent-color:var(--accent)}.app .virtual-hit .secondary{min-height:42px}.app .virtual-hit h3{font-size:14px}.app main[data-room] .panel{min-width:0}
+@media(max-width:500px){.widget-config-row{grid-template-columns:20px minmax(0,1fr) 42px 42px;gap:4px}.widget-config-row label{font-size:13px}.widget-config-row button{padding:4px}.command-widgets>details{padding:12px}}
+
+/* Workspace identities and compact project browsing */
+.room-context{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-inline-start:3px solid var(--room-accent,var(--accent));border-radius:12px;padding:10px 14px;margin:0 0 20px;background:var(--panel)}
+.room-context>div{display:flex;flex-direction:column;gap:3px;min-width:0}.room-context small{letter-spacing:.12em;font-size:10px;font-weight:700}.room-context>div>span{font-size:13px;color:var(--fg)}.room-index{font-size:22px;font-weight:700;color:var(--room-accent,var(--accent));font-variant-numeric:tabular-nums;line-height:1}
+.app.light .room-index{color:var(--accent)}
+main[data-room] .entry-card{border-inline-start:2px solid var(--room-accent,var(--line));overflow-wrap:anywhere}
+main[data-room] .panel>details>summary{padding-block:6px}
+.project-virtual-viewport{height:460px;max-width:100%;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.project-virtual-viewport:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.project-virtual-row{height:92px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.project-virtual-row>div{min-width:0;display:flex;flex-direction:column;gap:5px}
+.project-virtual-row strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.project-virtual-row button{flex-shrink:0}
+@media(max-width:500px){.room-context{padding:9px 12px;margin-bottom:14px}.room-index{font-size:20px}.room-context>div>span{font-size:12px}.project-virtual-row{padding:8px 10px}.project-virtual-row button{min-height:44px}}
