@@ -146,3 +146,17 @@ export function restorePlanTemplate(d:Data,id:string){const p=d.planning??emptyP
 export function restorePlanTemplateRevision(d:Data,id:string,index:number){const t=d.planning?.planTemplates?.find(t=>t.id===id&&!t.deleted);if(!t||!Number.isSafeInteger(index)||!t.history[index])throw Error('テンプレート旧版なし');return savePlanTemplate(d,t.history[index].template,id)}
 export function comparePlanTemplates(a:PlanTemplate,b:PlanTemplate){const rows:{index:number;fields:string[]}[]=[];for(let i=0;i<Math.max(a.items.length,b.items.length);i++){const x=a.items[i],y=b.items[i];if(!x||!y){rows.push({index:i,fields:[x?'除外':'追加']});continue}const fields=(['title','startOffset','dueOffset','specIds','plannedHours','prerequisites'] as const).filter(k=>JSON.stringify(x[k])!==JSON.stringify(y[k]));if(fields.length)rows.push({index:i,fields})}return {nameChanged:a.name!==b.name,rows}}
 export function batchMilestoneStatus(d:Data,projectId:string,ids:string[],status:Milestone['status']){return batchChangeMilestones(d,projectId,ids,'status',m=>({...m,status}))}
+
+/** Count equal longest dependency chains by dynamic programming; enumerate only a bounded sample. */
+export function criticalPathAlternatives(p:Planning,projectId:string,limit=20){
+ if(!Number.isSafeInteger(limit)||limit<1||limit>50)throw Error('経路表示上限不正');
+ const rows=p.milestones.filter(m=>!m.deleted&&m.projectId===projectId),missing=rows.filter(m=>!m.start).length;
+ if(missing||!rows.length)return {days:missing?null:0,count:0,capped:false,paths:[] as string[][],missing};
+ const byId=new Map(rows.map(m=>[m.id,m])),degree=new Map(rows.map(m=>[m.id,m.dependsOn?.length??0])),out=new Map<string,string[]>(),score=new Map<string,number>(),counts=new Map<string,number>(),prev=new Map<string,string[]>(),CAP=1000000;
+ for(const m of rows)for(const id of m.dependsOn??[]){if(!byId.has(id))throw Error('前提参照不正');const a=out.get(id)??[];a.push(m.id);out.set(id,a)}
+ const q=rows.filter(m=>!degree.get(m.id)).map(m=>m.id);for(const id of q)counts.set(id,1);
+ for(let i=0;i<q.length;i++){const id=q[i],m=byId.get(id)!;const n=(score.get(id)??0)+(Date.parse(m.due)-Date.parse(m.start!))/86400000+1;score.set(id,n);for(const next of out.get(id)??[]){const before=score.get(next)??-1;if(n>before){score.set(next,n);prev.set(next,[id]);counts.set(next,counts.get(id)!)}else if(n===before){prev.get(next)!.push(id);counts.set(next,Math.min(CAP+1,(counts.get(next)??0)+counts.get(id)!))}degree.set(next,degree.get(next)!-1);if(!degree.get(next))q.push(next)}}
+ if(q.length!==rows.length)throw Error('依存循環');const days=Math.max(...score.values()),ends=q.filter(id=>score.get(id)===days),raw=ends.reduce((n,id)=>Math.min(CAP+1,n+(counts.get(id)??0)),0),paths:string[][]=[];
+ for(const end of ends){if(paths.length>=limit)break;const stack:{id:string;index:number}[]=[{id:end,index:0}];while(stack.length&&paths.length<limit){const top=stack[stack.length-1],parents=prev.get(top.id)??[];if(!parents.length){paths.push(stack.map(x=>x.id).reverse());stack.pop()}else if(top.index>=parents.length)stack.pop();else stack.push({id:parents[top.index++],index:0})}}
+ return {days,count:Math.min(CAP,raw),capped:raw>CAP,paths,missing}
+}
