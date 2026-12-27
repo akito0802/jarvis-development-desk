@@ -430,3 +430,9 @@ test('plan template restoration retains history and rejects stale conflicts',()=
 test('batch milestone statuses apply atomically and preserve history',()=>{
  const x=evidenceFixture();let d=addMilestone(x.d,'test','A','2027-01-05',[]);d=addMilestone(d,'test','B','2027-01-06',[]);const [a,b]=d.planning!.milestones;const next=batchMilestoneStatus(d,'test',[a.id,b.id],'active');assert.equal(next.planning!.milestones.filter(m=>m.status==='active').length,2);assert.equal(next.planning!.milestones[0].history?.length,1);assert.throws(()=>batchMilestoneStatus(d,'test',[a.id,'missing'],'done'));assert.equal(d.planning!.milestones[0].status,'planned');
 });
+
+import {inspectBackupText} from '../src/model.ts';
+test('backup inspector distinguishes JSON syntax from invalid schema and accepts valid data',()=>{
+ assert.equal(inspectBackupText('{').category,'JSON構文');assert.equal(inspectBackupText('{"schema":2}').category,'保存形式・参照整合性');assert.equal(inspectBackupText(JSON.stringify(blank())).ok,true);
+ const x=evidenceFixture(),before=JSON.stringify(x.d);assert.equal(inspectBackupText(before).ok,true);assert.equal(JSON.stringify(x.d),before);
+});
