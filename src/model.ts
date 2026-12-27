@@ -221,3 +221,13 @@ export function keepCurrentProtectedCandidate(current:Data,incoming:Data,selecte
  if(valid.planning)adjusted.planning={...valid.planning,milestones:replace('milestone',current.planning?.milestones??[],valid.planning.milestones),...(valid.planning.planTemplates?{planTemplates:replace('template',current.planning?.planTemplates??[],valid.planning.planTemplates)}:{})};
  return prepareRestore(current,adjusted)
 }
+
+/** Diagnose stored generations independently without repairing or writing the store. */
+export function inspectGenerationRecords(raw:unknown){
+ if(raw===undefined)return {error:'',rows:[] as {index:number;ok:boolean;message:string;generation?:BackupGeneration}[]};
+ if(!Array.isArray(raw)||raw.length>3)return {error:'バックアップ世代形式・件数不正。元データは保持しています。',rows:[] as {index:number;ok:boolean;message:string;generation?:BackupGeneration}[]};
+ const ids=new Map<string,number>();for(const v of raw)if(v&&typeof v==='object'&&typeof v.id==='string')ids.set(v.id,(ids.get(v.id)??0)+1);
+ const rows=raw.map((v,index)=>{try{const [generation]=readGenerations([v]);if(ids.get(generation.id)!==1)throw Error('世代ID重複');return {index,ok:true,message:'形式・参照整合性検査合格',generation}}catch(e){return {index,ok:false,message:String(e),generation:undefined}}});
+ return {error:'',rows}
+}
+export async function inspectStoredGenerations(){const db=await openDB();return new Promise<ReturnType<typeof inspectGenerationRecords>>((resolve,reject)=>{const tx=db.transaction('state','readonly'),req=tx.objectStore('state').get(generationKey);req.onsuccess=()=>{try{resolve(inspectGenerationRecords(req.result))}catch(e){reject(e)}};req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close();tx.onabort=()=>{db.close();reject(tx.error)}})}
