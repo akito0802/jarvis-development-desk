@@ -487,3 +487,8 @@ test('combined workspace backup validates every section and reports restore conf
  assert.equal(archive.preferences.settings['jdd-theme'],'light');assert.ok(!JSON.stringify(archive).includes('unrelated-secret'));assert.equal(inspectWorkspaceBundle(archive,x.d).restoreError,'');
  const current={...x.d,releases:x.d.releases!.map(r=>({...r,goal:'New goal'}))},before=JSON.stringify(current);assert.ok(inspectWorkspaceBundle(archive,current).restoreError);assert.equal(JSON.stringify(current),before);assert.throws(()=>inspectWorkspaceBundle({...archive,githubSnapshots:[{repo:'bad'}]},current));assert.throws(()=>inspectWorkspaceBundle({...archive,preferences:{schema:1,kind:'jdd-device-preferences',settings:{'unrelated-secret':'bad'}}},current));
 });
+
+import {specificationAuditGroups,specificationWorkPacket} from '../src/specCatalog.ts';
+test('formal specification coverage partitions all 2950 IDs without treating missing records as implementation failure',()=>{
+ const groups=specificationAuditGroups(blank(),'a'.repeat(40));assert.equal(groups.reduce((n,g)=>n+g.total,0),2950);assert.equal(groups.reduce((n,g)=>n+g.linked,0),0);assert.equal(groups.reduce((n,g)=>n+g.manualRecorded,0),0);assert.equal(groups.reduce((n,g)=>n+g.needsReview,0),2950);const p=specificationWorkPacket(blank(),'A'.repeat(40),'Q018',10);assert.equal(p.items.length,10);assert.equal(p.remaining,100);assert.equal(p.sha,'a'.repeat(40));assert.ok(p.items.every(x=>x.id.startsWith('Q018-')&&x.manualResult==='missing'));assert.match(p.note,/未実装の証明ではない/);assert.throws(()=>specificationWorkPacket(blank(),'a'.repeat(40),'Q999',10));assert.throws(()=>specificationWorkPacket(blank(),'a'.repeat(40),'',101));
+});
