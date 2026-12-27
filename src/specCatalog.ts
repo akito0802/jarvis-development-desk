@@ -1,5 +1,5 @@
 import type {Data} from './model.ts';
-import {specificationDefectRows} from './release.ts';
+import {specificationDefectRows,specificationOpenDefectCounts} from './release.ts';
 import {specs,meetings} from './specs.ts';
 import type {Spec} from './specs.ts';
 import {recoveredOriginals} from './originals/recovered-q002-q011.ts';
@@ -37,16 +37,17 @@ export function priorityQueue(data:Data){return taskRows(data.meetings??[]).filt
 export function specificationDetail(data:Data,id:string,sha:string){if(!/^[a-f0-9]{40}$/i.test(sha))throw Error('40桁のSHAが必要');const s=specs.find(s=>s.id===id);if(!s)throw Error('仕様IDが存在しません');const rows=specificationTaskIndex(data).get(id)??[];return {spec:resolveSpec(data,s),progress:specificationProgress(rows),tasks:rows,defects:specificationDefectRows(data,id),acceptance:latestAcceptanceIndex(data,sha).get(id)??null,history:(data.acceptance??[]).filter(x=>x.specId===id).sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))}}
 export function commandRiskQueue(data:Data){return taskRows(data.meetings??[]).filter(r=>r.task.status!=='reported'||(r.task.evidence??[]).filter(e=>e.kind==='test').reduce<{at:string;result:string}|undefined>((last,e)=>!last||Date.parse(e.at)>=Date.parse(last.at)?e:last,undefined)?.result==='fail').map(r=>({id:r.task.id,title:r.task.title,priority:r.task.priority??'A',status:r.task.status,failed:(r.task.evidence??[]).filter(e=>e.kind==='test').reduce<{at:string;result:string}|undefined>((last,e)=>!last||Date.parse(e.at)>=Date.parse(last.at)?e:last,undefined)?.result==='fail'})).sort((a,b)=>Number(b.failed)-Number(a.failed)||'SABCD'.indexOf(a.priority)-'SABCD'.indexOf(b.priority)||a.title.localeCompare(b.title,'ja')).slice(0,20)}
 
-export const specificationRiskLabels={failed:'不合格申告あり',blocked:'受入実施不能',unlinked:'未紐付け・未評価',unfinished:'関連タスク未完了',missingEvidence:'実装証拠不足',unverified:'対象SHAの受入未記録',reportedPass:'対象SHAの合格申告あり'} as const;
+export const specificationRiskLabels={failed:'不合格申告あり',blocked:'受入実施不能',openDefect:'未解決不具合記録あり',unlinked:'未紐付け・未評価',unfinished:'関連タスク未完了',missingEvidence:'実装証拠不足',unverified:'対象SHAの受入未記録',reportedPass:'対象SHAの合格申告あり'} as const;
 export type SpecificationRisk=keyof typeof specificationRiskLabels;
 export function specificationRiskRows(data:Data,sha:string,scope=''){
  if(!/^[a-f0-9]{40}$/i.test(sha))throw Error('40桁の対象SHAが必要');
- const links=specificationTaskIndex(data),acceptance=latestAcceptanceIndex(data,sha);
+ const links=specificationTaskIndex(data),acceptance=latestAcceptanceIndex(data,sha),defects=specificationOpenDefectCounts(data);
  return specs.filter(s=>!scope||s.id.startsWith(scope+'-')).map(s=>{
   const spec=resolveSpec(data,s),progress=specificationProgress(links.get(s.id)??[]),manual=acceptance.get(s.id)??null;
   const risks:SpecificationRisk[]=[];
   if(progress.failedTests||manual?.result==='fail')risks.push('failed');
   if(manual?.result==='blocked')risks.push('blocked');
+  if(defects.get(s.id))risks.push('openDefect');
   if(progress.state==='unlinked')risks.push('unlinked');
   else if(progress.state!=='reported')risks.push('unfinished');
   if(progress.total>progress.implementationEvidence)risks.push('missingEvidence');
@@ -56,13 +57,13 @@ export function specificationRiskRows(data:Data,sha:string,scope=''){
  });
 }
 export function specificationRiskSummary(rows:ReturnType<typeof specificationRiskRows>){
- const counts={failed:0,blocked:0,unlinked:0,unfinished:0,missingEvidence:0,unverified:0,reportedPass:0};
+ const counts={failed:0,blocked:0,openDefect:0,unlinked:0,unfinished:0,missingEvidence:0,unverified:0,reportedPass:0};
  let needsReview=0;
  for(const r of rows){for(const k of r.risks)counts[k]++;if(r.risks.some(k=>k!=='reportedPass'))needsReview++}
  return {total:rows.length,needsReview,counts};
 }
 export function specificationRiskQueue(rows:ReturnType<typeof specificationRiskRows>,filter:SpecificationRisk|''){
- const rank=(r:typeof rows[number])=>r.risks.includes('failed')?0:r.risks.includes('blocked')?1:r.risks.includes('unfinished')?2:r.risks.includes('missingEvidence')?3:r.risks.includes('unlinked')?4:r.risks.includes('unverified')?5:6;
+ const rank=(r:typeof rows[number])=>r.risks.includes('failed')?0:r.risks.includes('blocked')?1:r.risks.includes('openDefect')?2:r.risks.includes('unfinished')?3:r.risks.includes('missingEvidence')?4:r.risks.includes('unlinked')?5:r.risks.includes('unverified')?6:7;
  return rows.filter(r=>filter?r.risks.includes(filter):r.risks.some(k=>k!=='reportedPass')).sort((a,b)=>rank(a)-rank(b)||a.id.localeCompare(b.id));
 }
 
