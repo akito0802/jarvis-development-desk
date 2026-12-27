@@ -1,0 +1,93 @@
+# 第39弾 採用80項目・暫定照合台帳
+
+2026-12-27。対象：PR #5の固定SHA beb7921b422e31676c64005bde5d07b8d69f5ac5 と継続開発ブランチ。コード候補は関連実装が存在するという意味で、個別受入や仕様全体の実装完了ではない。全80項目完了とは判定しない。個別テストの網羅と正式受入は別途必要。
+
+第38弾 Pages公開成功 52039537623。PR #4公開 52054463028（352/352）。CI #180 78ブラウザ不合格、原因修正後 #181 359/359、#185 361/361。最新 #187 結果未確定時点の台帳。
+
+|番号|採用項目|関連コード・証拠候補|現段階|
+|---:|---|---|---|
+|01|全作品の統合開発状況一覧|PortfolioDashboard.tsx / portfolio.ts|コード候補|
+|02|作品別の開発ダッシュボード|PortfolioDashboard.tsx / ProjectProgress.tsx|コード候補|
+|03|作品間の優先順位管理|PortfolioDashboard.tsx|コード候補|
+|04|作品間の依存関係管理|portfolio.ts|部分：解除後再登録不可|
+|05|開発停滞作品の抽出|portfolio.ts|部分：更新日による候補|
+|06|作品別の完成判定|PortfolioDashboard.tsx|部分：手動記録の参考判定|
+|07|作品別の開発履歴タイムライン|PortfolioDashboard.tsx|部分：IDで帰属できる範囲|
+|08|作品ごとの開発計画テンプレート|PlanTemplates.tsx / planning.ts|コード候補|
+|09|複数作品の進捗比較|PortfolioDashboard.tsx|コード候補：6作品まで|
+|10|作品別の開発報告書出力|portfolio.ts|コード候補|
+|11|リポジトリ情報の読み取り強化|operations.ts / githubSnapshot.ts|コード候補：公開GET|
+|12|最新コミット情報の取得|githubSnapshot.ts|コード候補：先頭10件|
+|13|ブランチ一覧取得|githubSnapshot.ts|コード候補：先頭10件|
+|14|Pull Request管理・参照|GitHubSnapshots.tsx|部分：参照のみ|
+|15|CI実行状況の取得|githubSnapshot.ts|コード候補|
+|16|CI合格・不合格履歴の管理|GitHubSnapshots.tsx|部分：取得スナップショット|
+|17|GitHub Pages公開情報の参照|githubSnapshot.ts|部分：API権限依存|
+|18|開発バージョンとコミットの紐付け|GitHubSnapshots.tsx|コード候補：証拠URL|
+|19|GitHub取得情報の端末内保存|githubSnapshot.ts / GitHubSnapshots.tsx|コード候補：10件・競合拒否|
+|20|外部通信エラー・API制限への対応|githubSnapshot.ts|部分：エラー表示・上限・タイムアウト|
+|21|ガントチャートの日程操作強化|PlanningPanels.tsx|部分：詳細な直接操作の追加余地|
+|22|クリティカルパスの複数経路分析|planning.ts|コード候補：件数上限100万・表示20|
+|23|マイルストーンの詳細一括編集|planning.ts / PlanningPanels.tsx|部分：日程シフト・状態|
+|24|開発計画テンプレートの分類管理|PlanTemplates.tsx|コード候補|
+|25|予定工数と実績工数の比較|WorkDashboard.tsx / planning.ts|コード候補|
+|26|工数超過理由の分類集計|WorkDashboard.tsx|部分：理由の完全一致集計|
+|27|バージョン別完成条件の設定|release.ts / GovernanceRooms.tsx|コード候補：追加必須条件|
+|28|開発予定のカレンダー表示|ScheduleCalendar.tsx|コード候補|
+|29|期限超過の優先対応キュー|ScheduleCalendar.tsx|コード候補|
+|30|期間別の開発実績レポート|WorkDashboard.tsx|部分：予定日基準のJSON|
+|31|開発司令室の個別レイアウト刷新|App.tsx / CommandWidgets.tsx|部分：全面刷新未受入|
+|32|プロジェクトカードの高品質化|style.css / App.tsx|部分：デザイン受入未確認|
+|33|公式仕様台帳の閲覧性改善|App.tsx / SpecificationCoverage.tsx|コード候補|
+|34|会議・投票画面の操作性改善|RoomContext.tsx / MeetingRoom.tsx|部分：既存機能・概要改善|
+|35|開発進捗画面の視覚的改善|ScheduleCalendar.tsx / style.css|部分：全操作未受入|
+|36|品質保証画面の情報整理|RoomContext.tsx / GovernanceRooms.tsx|部分：全面刷新未受入|
+|37|全16管理室の個別レイアウト精査|RoomContext.tsx / style.css|部分：個別概要・配色・導線|
+|38|共通UIコンポーネントの統一|RoomContext.tsx / style.css|部分：全コンポーネント統一未完|
+|39|スマホ専用ナビゲーション強化|App.tsx / style.css|コード候補：既存モバイル導線|
+|40|ライト・ダークテーマの配色精査|style.css / browser/foundation.spec.ts|部分：概要カードのコントラスト試験|
+|41|横断検索から会議詳細への直接遷移|WorkspaceTools.tsx / MeetingRoom.tsx|コード候補|
+|42|実装タスク詳細への直接遷移|TaskRoom.tsx / WorkspaceTools.tsx|コード候補|
+|43|バージョン詳細への直接遷移|ReleaseRooms.tsx / WorkspaceTools.tsx|コード候補|
+|44|設計資料詳細への直接遷移|GovernanceRooms.tsx / WorkspaceTools.tsx|部分：資料単位|
+|45|公式仕様一覧の省描画強化|App.tsx|コード候補：40件ページ|
+|46|実装タスク一覧の描画負荷削減|TaskRoom.tsx|コード候補：状態別20件|
+|47|変更履歴一覧の仮想スクロール|HistoryWindow.tsx / GovernanceRooms.tsx|追加分：検証待ち|
+|48|統計集計処理の効率化|portfolio.ts / specCatalog.ts|部分：測定と最適化継続|
+|49|不要な再描画の削減|NetworkGraph.tsx / App.tsx|部分：依存計算再利用等|
+|50|20,000作品規模の性能比較試験|scripts/benchmark.ts|コード候補：新規2測定は検証待ち|
+|51|バックアップ競合解決対象の拡張|model.ts / BackupDetail.tsx|部分：保護対象拡張、全競合未解決|
+|52|世代間の詳細フィールド比較|model.ts / BackupDetail.tsx|部分：トップレベル項目|
+|53|破損データの検査分類強化|model.ts / BackupDetail.tsx|コード候補|
+|54|非破壊復元候補の生成強化|model.ts / BackupDetail.tsx|コード候補：現在記録保持|
+|55|保存容量上限の耐久検証|tests/browser/foundation.spec.ts|部分：20,000作品検証、実機容量未確認|
+|56|複数タブの同時保存検証|tests/browser/foundation.spec.ts|部分：確定データ・世代、全ストア未網羅|
+|57|保存失敗時の復旧導線改善|BackupDetail.tsx / WorkspaceBundle.tsx|部分：非破壊出力、全失敗形態未網羅|
+|58|削除済みデータの統合復元管理|BackupDetail.tsx|部分：対象記録の復元に限定|
+|59|バックアップと端末設定の一括管理|WorkspaceBundle.tsx|部分：個別確認復元、全ストア原子的処理なし|
+|60|外部取得データの安全性検証|githubSnapshot.ts|部分：形式・URL検査、第三者監査未実施|
+|61|正式仕様2,950件の実装状態照合|specCatalog.ts / SpecificationCoverage.tsx|部分：端末記録照合、個別実装未確認|
+|62|未実装仕様の自動抽出|specCatalog.ts|部分：未紐付け・要確認候補、未実装と断定不可|
+|63|初期100項目の個別試験拡充|audit.ts / tests/model.test.ts|部分：個別受入未完|
+|64|採用仕様と実装証拠の紐付け強化|specCatalog.ts / meeting.ts|コード候補|
+|65|仕様別の不具合管理|specCatalog.ts / release.ts|部分：関連タスク・試験、専用台帳未確認|
+|66|次期開発候補の自動整理|specificationWorkPacket|コード候補|
+|67|ChatGPT向け開発指示文の生成|PortfolioDashboard.tsx / SpecificationCoverage.tsx|コード候補：確認コピー用|
+|68|AIチームへの担当割り当て文生成|OperationsRooms.tsx|コード候補：自動実行なし|
+|69|公式開発会議の採用内容引き継ぎ|MeetingRoom.tsx / meeting.ts|コード候補：タスク紐付け|
+|70|未完了項目の優先順位付け支援|specCatalog.ts|コード候補|
+|71|第38弾のPages公開成功確認|Actions run 52039537623|公開成功確認済|
+|72|全16管理室の操作試験追加|tests/browser/foundation.spec.ts|部分：概要・ナビゲーション、全操作未網羅|
+|73|スマホ画面の回帰試験|tests/browser/foundation.spec.ts|コード候補：実機別|
+|74|アクセシビリティ自動検査強化|tests/browser/foundation.spec.ts|部分：名称・コントラスト・タップ対象、包括監査未実施|
+|75|大容量データの保存復元試験|tests/browser/foundation.spec.ts|部分：合成データ20,000作品|
+|76|既存機能の全回帰試験|CI #181・#185・#187|進行中：最新SHAの結果必須|
+|77|依存関係の脆弱性監査|CI / Pages workflow|進行中：最新SHAの結果必須|
+|78|性能測定の継続比較|scripts/benchmark.ts|進行中：新規測定追加|
+|79|完成判定資料の更新|docs/ROUND39_TRACEABILITY.md|部分：候補と未確認を分離|
+|80|全試験合格後のmain統合・Pages更新|PR #5 / Pages|進行中：合格SHA限定|
+
+## 判定方針
+- CIは対象SHAの回帰試験。正式仕様の個別受入と区別する。
+- 追加ブランチはPR #5を前提とする。合格済みの本番版を維持し、最新SHAの全試験合格前に公開しない。
+- 残優先：実機・包括アクセシビリティ、個別画面全面刷新、日程直接操作、全種復元競合と容量耐久、仕様別不具合台帳、個別受入。
