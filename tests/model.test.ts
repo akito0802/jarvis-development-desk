@@ -436,3 +436,15 @@ test('backup inspector distinguishes JSON syntax from invalid schema and accepts
  assert.equal(inspectBackupText('{').category,'JSON構文');assert.equal(inspectBackupText('{"schema":2}').category,'保存形式・参照整合性');assert.equal(inspectBackupText(JSON.stringify(blank())).ok,true);
  const x=evidenceFixture(),before=JSON.stringify(x.d);assert.equal(inspectBackupText(before).ok,true);assert.equal(JSON.stringify(x.d),before);
 });
+
+import {validatePreferences,exportPreferences,restorePreferences} from '../src/devicePreferences.ts';
+test('device settings import is allowlisted and rolls back earlier changes on failed write',()=>{
+ const data=new Map<string,string>([['jdd-theme','dark'],['unrelated-secret','untouched']]);let fail=false;
+ const store={getItem:(k:string)=>data.get(k)??null,setItem:(k:string,v:string)=>{if(fail&&k==='jdd-command-shortcuts-v1')throw Error('quota');data.set(k,v)},removeItem:(k:string)=>{data.delete(k)}};
+ const input={schema:1,kind:'jdd-device-preferences',settings:{'jdd-theme':'light','jdd-command-shortcuts-v1':'["home"]'}};
+ assert.throws(()=>validatePreferences({...input,settings:{'unrelated-secret':'value'}}));assert.equal(data.get('unrelated-secret'),'untouched');fail=true;assert.throws(()=>restorePreferences(store,input));assert.equal(data.get('jdd-theme'),'dark');fail=false;assert.equal(restorePreferences(store,input),2);assert.equal(exportPreferences(store).settings['jdd-theme'],'light');assert.equal(data.get('unrelated-secret'),'untouched');
+});
+test('batch of 200 milestone date changes retains all history and rejects invalid targets atomically',()=>{
+ const x=evidenceFixture();const ids=Array.from({length:200},(_,i)=>'batch-'+i),d={...x.d,planning:{edges:[],milestones:ids.map(id=>({id,projectId:'test',title:id,due:'2027-01-05',status:'planned' as const,specIds:[]}))}};
+ const next=shiftMilestoneDates(d,'test',ids,2);assert.equal(next.planning!.milestones.length,200);assert.ok(next.planning!.milestones.every(m=>m.due==='2027-01-07'&&m.history?.length===1));assert.throws(()=>shiftMilestoneDates(d,'test',[...ids.slice(0,199),'missing'],2));assert.ok(d.planning.milestones.every(m=>m.due==='2027-01-05'));
+});
