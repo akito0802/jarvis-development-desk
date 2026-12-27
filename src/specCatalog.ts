@@ -94,3 +94,16 @@ export function projectProgressRows(data:Data,projectId:string){
  const labels=[...new Set(rows.map(r=>r.task.version??''))].sort().map(label=>({label,...tally(rows.filter(r=>(r.task.version??'')===label))}));
  return {projectId,name:project.name,...tally(rows),releases,labels};
 }
+
+/** Summarize recorded coverage without equating missing evidence with missing implementation. */
+export function specificationAuditGroups(data:Data,sha:string){
+ const rows=specificationRiskRows(data,sha),groups=new Map<string,typeof rows>();
+ for(const row of rows){const id=row.id.slice(0,4),a=groups.get(id)??[];a.push(row);groups.set(id,a)}
+ return meetings.filter(m=>m[2]>0).map(([id,title])=>{const subset=groups.get(id)??[],summary=specificationRiskSummary(subset);return {id,title,...summary,linked:subset.filter(r=>r.progress.total>0).length,reported:subset.filter(r=>r.progress.state==='reported').length,manualRecorded:subset.filter(r=>r.manual!==null).length,manualPass:subset.filter(r=>r.manual?.result==='pass').length}})
+}
+export function specificationWorkPacket(data:Data,sha:string,scope='',limit=20){
+ if(!Number.isSafeInteger(limit)||limit<1||limit>100)throw Error('作業候補数不正');
+ if(scope&&!meetings.some(m=>m[0]===scope&&m[2]>0))throw Error('議題不正');
+ const rows=specificationRiskRows(data,sha,scope),queue=specificationRiskQueue(rows,''),items=queue.slice(0,limit).map(r=>({id:r.id,name:r.name,risks:r.risks.filter(x=>x!=='reportedPass'),linkedTaskIds:r.taskIds,manualResult:r.manual?.result??'missing'}));
+ return {schema:1,kind:'specification-work-packet',sha:sha.toLowerCase(),scope:scope||'all',remaining:queue.length,items,note:'端末内記録から抽出した照合候補。未紐付け・未記録は未実装の証明ではない。コードと外部証拠の確認が必要。'}
+}
