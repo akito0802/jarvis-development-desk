@@ -1,0 +1,11 @@
+import React from 'react';
+export type HistoryRow={id:string;at:string;title:string;detail:string};
+const HEIGHT=84,WINDOW=10,VIEW=420;
+export function historyWindow(total:number,scroll:number){const offset=Math.max(0,Math.min(Math.floor(scroll/HEIGHT)-2,Math.max(0,total-WINDOW)));return {offset,end:Math.min(total,offset+WINDOW)}}
+export default function HistoryWindow({rows,label}:{rows:HistoryRow[];label:string}){
+ const [query,setQuery]=React.useState(''),[scroll,setScroll]=React.useState(0),[selected,setSelected]=React.useState('');const ref=React.useRef<HTMLDivElement>(null);
+ const filtered=React.useMemo(()=>{const q=query.normalize('NFKC').trim().toLowerCase();return rows.filter(r=>(r.title+' '+r.detail+' '+r.at).normalize('NFKC').toLowerCase().includes(q))},[rows,query]);
+ const {offset,end}=historyWindow(filtered.length,scroll),row=filtered.find(r=>r.id===selected);
+ function move(delta:number){ref.current?.scrollBy({top:delta*HEIGHT,behavior:'auto'})}
+ return <section className="history-window" aria-label={label}><label>履歴内検索<input type="search" value={query} onChange={e=>{setQuery(e.target.value);setScroll(0);setSelected('');ref.current?.scrollTo(0,0)}}/></label><p>最大10件描画。詳細を選ぶと全文を確認できます。</p><div className="toolbar"><button className="secondary" disabled={scroll<=0} onClick={()=>move(-5)}>前の5履歴へ</button><button className="secondary" disabled={scroll>=Math.max(0,filtered.length*HEIGHT-VIEW)-1} onClick={()=>move(5)}>次の5履歴へ</button></div><div className="history-window-scroll" aria-label="履歴スクロール領域" tabIndex={0} ref={ref} onScroll={e=>setScroll(e.currentTarget.scrollTop)}><div aria-hidden="true" style={{height:offset*HEIGHT}}/>{filtered.slice(offset,end).map(r=><article className="history-window-row" key={r.id}><div><strong>{r.title}</strong><small>{r.at}</small><span>{r.detail}</span></div><button className="secondary" aria-label={'履歴詳細：'+r.title+' '+r.at} onClick={()=>setSelected(r.id)}>詳細</button></article>)}<div aria-hidden="true" style={{height:(filtered.length-end)*HEIGHT}}/></div><p role="status">描画 {filtered.length?offset+1:0}〜{end} / {filtered.length}件</p>{row&&<article className="entry-card history-window-detail"><h3>選択履歴：{row.title}</h3><p>{row.at}</p><p style={{whiteSpace:'pre-wrap'}}>{row.detail}</p><button className="secondary" onClick={()=>setSelected('')}>履歴詳細を閉じる</button></article>}</section>
+}
