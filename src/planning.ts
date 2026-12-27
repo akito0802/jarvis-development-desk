@@ -160,3 +160,8 @@ export function criticalPathAlternatives(p:Planning,projectId:string,limit=20){
  for(const end of ends){if(paths.length>=limit)break;const stack:{id:string;index:number}[]=[{id:end,index:0}];while(stack.length&&paths.length<limit){const top=stack[stack.length-1],parents=prev.get(top.id)??[];if(!parents.length){paths.push(stack.map(x=>x.id).reverse());stack.pop()}else if(top.index>=parents.length)stack.pop();else stack.push({id:parents[top.index++],index:0})}}
  return {days,count:Math.min(CAP,raw),capped:raw>CAP,paths,missing}
 }
+
+/** Date-only edit preserves all non-schedule fields and prior history. */
+export function editMilestoneSchedule(d:Data,id:string,start:string,due:string){
+ return changeMilestone(d,id,'edit',m=>({...m,start:start||undefined,due}));
+}
