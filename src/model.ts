@@ -231,3 +231,12 @@ export function inspectGenerationRecords(raw:unknown){
  return {error:'',rows}
 }
 export async function inspectStoredGenerations(){const db=await openDB();return new Promise<ReturnType<typeof inspectGenerationRecords>>((resolve,reject)=>{const tx=db.transaction('state','readonly'),req=tx.objectStore('state').get(generationKey);req.onsuccess=()=>{try{resolve(inspectGenerationRecords(req.result))}catch(e){reject(e)}};req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close();tx.onabort=()=>{db.close();reject(tx.error)}})}
+
+/** Classify storage failures by browser error name; do not infer remaining storage quota. */
+export function classifySaveFailure(error:unknown){
+ const name=error&&typeof error==='object'&&'name' in error?String(error.name):'',message=String(error);
+ if(message.includes('別のタブでデータが更新されました'))return {kind:'conflict',label:'別タブとの保存競合',advice:'現在の保存内容を上書きせず、未保存候補を出力してから最新データを読み直してください。'} as const;
+ if(name==='QuotaExceededError')return {kind:'quota',label:'保存容量不足',advice:'未保存候補を出力し、端末の空き容量・ブラウザの保存設定を確認してください。確定データの自動削除は行いません。'} as const;
+ if(['SecurityError','InvalidStateError','NotAllowedError','UnknownError'].includes(name))return {kind:'access',label:'保存領域へのアクセス失敗',advice:'未保存候補を出力し、ブラウザの保存許可や利用環境を確認してください。'} as const;
+ return {kind:'other',label:'保存処理を完了できませんでした',advice:'未保存候補を出力し、原因を確認してください。自動で再試行・上書きは行いません。'} as const
+}
