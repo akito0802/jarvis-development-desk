@@ -26,7 +26,7 @@
 |18|開発バージョンとコミットの紐付け|GitHubSnapshots.tsx|コード候補：証拠URL|
 |19|GitHub取得情報の端末内保存|githubSnapshot.ts / GitHubSnapshots.tsx|コード候補：10件・競合拒否|
 |20|外部通信エラー・API制限への対応|githubSnapshot.ts|部分：エラー表示・上限・タイムアウト|
-|21|ガントチャートの日程操作強化|PlanningPanels.tsx|部分：詳細な直接操作の追加余地|
+|21|ガントチャートの日程操作強化|PlanningPanels.tsx / planning.ts|追加：行内日付編集・履歴保持、CI未確定|
 |22|クリティカルパスの複数経路分析|planning.ts|コード候補：件数上限100万・表示20|
 |23|マイルストーンの詳細一括編集|planning.ts / PlanningPanels.tsx|部分：日程シフト・状態|
 |24|開発計画テンプレートの分類管理|PlanTemplates.tsx|コード候補|
@@ -70,7 +70,7 @@
 |62|未実装仕様の自動抽出|specCatalog.ts|部分：未紐付け・要確認候補、未実装と断定不可|
 |63|初期100項目の個別試験拡充|audit.ts / tests/model.test.ts|部分：個別受入未完|
 |64|採用仕様と実装証拠の紐付け強化|specCatalog.ts / meeting.ts|コード候補|
-|65|仕様別の不具合管理|specCatalog.ts / release.ts|部分：関連タスク・試験、専用台帳未確認|
+|65|仕様別の不具合管理|specCatalog.ts / release.ts / ReleaseRooms.tsx / App.tsx|追加：直接指定・テスト経由・未解決集計、CI未確定|
 |66|次期開発候補の自動整理|specificationWorkPacket|コード候補|
 |67|ChatGPT向け開発指示文の生成|PortfolioDashboard.tsx / SpecificationCoverage.tsx|コード候補：確認コピー用|
 |68|AIチームへの担当割り当て文生成|OperationsRooms.tsx|コード候補：自動実行なし|
@@ -94,3 +94,6 @@
 
 ## 追補：PR #5確定
 CI #187（52083803132）は182単体＋182ブラウザ＝364/364合格、依存監査0。本番ビルド成功。main 統合コミット 355c69c61d51ddd7757c25b1a91f9a40f821305c。Pagesはmain再検証・デプロイの別確認が必要。継続分のCIは別途。80項目の正式受入完了は未判定。
+
+## 追補：PR #6と追加開発
+PR #5 Pages 52084787024 は364/364合格、2026-12-27 18:06 JST公開成功。PR #6 CI #188 (52084822983) は366/366合格、監査0、main統合 28251e8e9eec297f84be819abb14b2d2a26e4ba8。公開CIは別途確認。行内ガント日付編集、仕様別不具合台帳、未解決不具合の優先候補化を追加。全80項目の正式受入完了ではない。
