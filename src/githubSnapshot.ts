@@ -20,3 +20,17 @@ export async function fetchSnapshot(raw:string,fetcher:typeof fetch=fetch):Promi
  return validateSnapshot({repo,at:new Date().toISOString(),commits,branches,pulls,runs,pages,errors})
 }
 export function readSnapshotHistory(raw:string|null){if(!raw)return [];const x:unknown=JSON.parse(raw);if(!Array.isArray(x)||x.length>10)throw Error('取得履歴不正');return x.map(validateSnapshot)}
+
+export const SNAPSHOT_HISTORY_KEY='jdd-github-snapshots-v1';
+/** Merge only validated observations. Conflicting timestamps or more than ten distinct records are rejected. */
+export function mergeSnapshotHistory(current:RepoSnapshot[],incoming:RepoSnapshot[]){
+ const byId=new Map<string,RepoSnapshot>();
+ for(const raw of [...current,...incoming]){const row=validateSnapshot(raw),key=JSON.stringify([row.repo,row.at]),old=byId.get(key);if(old&&JSON.stringify(old)!==JSON.stringify(row))throw Error('GitHub取得履歴の同一日時競合');byId.set(key,row)}
+ if(byId.size>10)throw Error('GitHub履歴の合計が10件を超えています。先に現在の履歴を個別出力して整理してください。');
+ return [...byId.values()].sort((a,b)=>Date.parse(b.at)-Date.parse(a.at))
+}
+export function restoreSnapshotHistory(storage:Pick<Storage,'getItem'|'setItem'>,incoming:unknown){
+ const rows=readSnapshotHistory(JSON.stringify(incoming)),old=storage.getItem(SNAPSHOT_HISTORY_KEY),merged=mergeSnapshotHistory(readSnapshotHistory(old),rows);
+ if(storage.getItem(SNAPSHOT_HISTORY_KEY)!==old)throw Error('別の操作で取得履歴が変更されました。再検査してください。');
+ storage.setItem(SNAPSHOT_HISTORY_KEY,JSON.stringify(merged));return merged.length
+}

@@ -126,3 +126,42 @@ main[data-room] .panel>details>summary{padding-block:6px}
 .portfolio-dashboard .portfolio-row{border-left:3px solid var(--room-accent,var(--accent));padding:14px;margin:10px 0}.portfolio-row .line{gap:8px;align-items:flex-start}.portfolio-row .line>strong{min-width:0;overflow-wrap:anywhere}.portfolio-dashboard select,.portfolio-dashboard input[type=search]{width:100%;margin-block:5px}.portfolio-dashboard .entry-card>p{font-variant-numeric:tabular-nums}.portfolio-dashboard .council-stats strong{color:var(--accent)}@media(max-width:500px){.portfolio-row .line{flex-wrap:wrap}.portfolio-dashboard .council-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.portfolio-row button{width:100%}}
 
 .schedule-calendar .calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:12px 0}.calendar-grid>span{text-align:center;font-size:12px;color:var(--muted)}.calendar-grid button{min-width:0;min-height:56px;padding:5px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}.calendar-grid button small{font-size:10px}.calendar-grid button[aria-pressed=true]{background:var(--accent);color:var(--buttonText)}.calendar-grid button[aria-pressed=true] small{color:var(--buttonText)}@media(max-width:500px){.calendar-grid button{padding:3px;min-height:44px}}
+
+/* Round 39: room-specific work surfaces, shared accessible design tokens */
+.room-context{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:16px 18px;background:var(--panel);border-inline-start:4px solid var(--room-accent,var(--accent))}
+.room-context .room-context-head{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:12px}
+.room-context .room-index{display:grid;place-items:center;width:42px;height:42px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--accent)}
+.room-context .room-context-name{display:flex;flex-direction:column;gap:4px;min-width:0}
+.room-context-name small{font-size:10px;letter-spacing:.13em;color:var(--accent)}
+.room-context-name>span{font-size:14px;font-weight:650;color:var(--fg)}
+.room-context .room-context-mode{color:var(--muted);font-size:10px;letter-spacing:.05em;text-align:right}
+.room-context-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
+.room-context-stats>div{padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg);min-width:0}
+.room-context-stats dt{font-size:11px;color:var(--muted);margin-bottom:6px;overflow-wrap:anywhere}
+.room-context-stats dd{font-size:clamp(17px,2.1vw,24px);font-weight:700;margin:0;color:var(--fg);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.room-context-guide{border-top:1px solid var(--line);padding-top:8px;margin:0}
+.room-context-guide summary{cursor:pointer;min-height:30px;color:var(--fg);font-weight:600;padding:5px 0}
+.room-context-guide p{margin:5px 0}
+.room-context-guide .toolbar{margin:6px 0 0}
+main[data-room="home"] .room-context{background:linear-gradient(135deg,var(--panel),var(--side))}
+main[data-room="projects"] .project{border-inline-start:3px solid var(--room-accent);box-shadow:0 3px 12px #0001}
+main[data-room="specs"] .spec-row{border-radius:8px;background:var(--bg);margin-block:6px;padding:10px}
+main[data-room="documents"] textarea{line-height:1.8;min-height:160px}
+main[data-room="meeting"] .mission{border-top:3px solid var(--room-accent)}
+main[data-room="versions"] .calendar-grid button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:2px}
+main[data-room="tasks"] .kanban-column{border-top:3px solid var(--room-accent);min-width:0}
+main[data-room="quality"] .qa-case,main[data-room="quality"] .qa-bug{border-inline-start:3px solid var(--room-accent)}
+main[data-room="integrations"] .release-room a{overflow-wrap:anywhere}
+main[data-room="team"] .release-room .council-stats>div{border-top:3px solid var(--room-accent)}
+main[data-room="special"] .entry-card{border-radius:10px;background:var(--bg)}
+main[data-room="analysis"] .portfolio-dashboard{border-top:3px solid var(--room-accent)}
+main[data-room="creative"] .entry-card{border-inline-start:3px solid var(--room-accent)}
+main[data-room="search"] .virtual-search{border:1px solid var(--line);border-radius:10px}
+main[data-room="audit"] .spec-row{background:var(--bg);border-radius:8px}
+main[data-room="settings"] .panel{border-inline-start:2px solid var(--room-accent)}
+.app :where(button,a,input,select,textarea,summary,[tabindex]):focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.app a{color:var(--accent);text-underline-offset:3px}
+.room-context .secondary{min-height:44px}
+@media(max-width:500px){.room-context{padding:12px;gap:8px}.room-context .room-context-head{grid-template-columns:34px minmax(0,1fr);gap:8px}.room-context .room-index{width:34px;height:34px;font-size:18px}.room-context .room-context-mode{display:none}.room-context-stats{gap:4px}.room-context-stats>div{padding:8px 6px}.room-context-stats dt{font-size:10px}.room-context-stats dd{font-size:16px}.room-context-guide summary{min-height:44px;display:list-item;padding-block:12px}.room-context-guide .toolbar>button{flex:1 1 40%}}
+
+.specification-coverage .coverage-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}.specification-coverage .coverage-grid .entry-card{margin:0;padding:12px;min-width:0}.specification-coverage .coverage-grid p{margin:5px 0}.specification-coverage>summary{font-weight:650;line-height:1.5}.specification-coverage textarea{width:100%}@media(max-width:600px){.specification-coverage .coverage-grid{grid-template-columns:minmax(0,1fr)}}
