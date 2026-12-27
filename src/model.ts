@@ -13,13 +13,15 @@ import {validateAcceptance,mergeAcceptance} from './acceptance.ts';
 import type {Acceptance} from './acceptance.ts';
 import {validatePlanning,mergePlanning} from './planning.ts';
 import type {Planning} from './planning.ts';
+import {validatePortfolio,mergePortfolio} from './portfolio.ts';
+import type {Portfolio} from './portfolio.ts';
 export const VERSION='0.1.0';
 export const STATUSES=['企画','設計','開発中','検証中','公開済み','保守','休止','完了'] as const;
 export const PRIORITIES=['S','A','B','C','D'] as const;
 export const GENRE_GROUPS=['ゲーム','Web・ソフトウェア','学術・データベース','デザイン・映像・3D','音楽・音響','AI・シミュレーション','その他'];
 export type Project={id:string;name:string;description:string;genres:string[];priority:string;status:string;url:string;createdAt:string;updatedAt:string;archived:boolean;deleted:boolean};
 export type EventLog={id:string;at:string;action:string;target:string};
-export type Data={schema:1;projects:Project[];history:EventLog[];genreOriginals?:string[];meetingOriginals?:Record<string,string[]>;meetings?:Meeting[];templates?:SavedTemplate[];releases?:Release[];governance?:Governance;operations?:Operations;specialty?:Specialty;acceptance?:Acceptance[];planning?:Planning};
+export type Data={schema:1;projects:Project[];history:EventLog[];genreOriginals?:string[];meetingOriginals?:Record<string,string[]>;meetings?:Meeting[];templates?:SavedTemplate[];releases?:Release[];governance?:Governance;operations?:Operations;specialty?:Specialty;acceptance?:Acceptance[];planning?:Planning;portfolio?:Portfolio};
 export const blank=():Data=>({schema:1,projects:[],history:[]});
 export const uid=()=>globalThis.crypto.randomUUID();
 export function safeURL(v:string){if(!v)return true;try{const u=new URL(v);return ['https:','http:'].includes(u.protocol)&&!u.username&&!u.password;}catch{return false;}}
@@ -50,7 +52,8 @@ export function validateData(input:unknown):Data{
  const specialty=d.specialty===undefined?undefined:validateSpecialty(d.specialty,{projects});
  const acceptance=d.acceptance===undefined?undefined:validateAcceptance(d.acceptance);
  const planning=d.planning===undefined?undefined:validatePlanning(d.planning,projects,releases??[]);
- return {schema:1,projects,history,...(genreOriginals?{genreOriginals}:{}),...(meetingOriginals?{meetingOriginals}:{}),...(meetings?{meetings}:{}),...(templates?{templates}:{}),...(releases?{releases}:{}),...(governance?{governance}:{}),...(operations?{operations}:{}),...(specialty?{specialty}:{}),...(acceptance?{acceptance}:{}),...(planning?{planning}:{})};
+ const portfolio=d.portfolio===undefined?undefined:validatePortfolio(d.portfolio,projects);
+ return {schema:1,projects,history,...(genreOriginals?{genreOriginals}:{}),...(meetingOriginals?{meetingOriginals}:{}),...(meetings?{meetings}:{}),...(templates?{templates}:{}),...(releases?{releases}:{}),...(governance?{governance}:{}),...(operations?{operations}:{}),...(specialty?{specialty}:{}),...(acceptance?{acceptance}:{}),...(planning?{planning}:{}),...(portfolio?{portfolio}:{})};
 }
 export function record(d:Data,action:string,target:string):Data{return {...d,history:[{id:uid(),at:new Date().toISOString(),action,target},...d.history].slice(0,10000)};}
 export function putProject(d:Data,p:Project):Data{const valid=cleanProject(p);const found=d.projects.some(x=>x.id===valid.id);if(!found&&d.projects.length>=20000)throw Error('作品登録上限を超過');return record({...d,projects:found?d.projects.map(x=>x.id===valid.id?valid:x):[...d.projects,valid]},found?'プロジェクト更新':'プロジェクト登録',valid.name);}
@@ -126,7 +129,8 @@ export function prepareRestore(current:Data,incoming:Data):Data{
  const specialty=mergeSpecialty(current.specialty,next.specialty,{projects:next.projects});
  const acceptance=mergeAcceptance(current.acceptance,next.acceptance);
  const planning=mergePlanning(current.planning,next.planning,next.projects,releases);
- return validateData(record({...next,...(genre?{genreOriginals:genre}:{}),...(Object.keys(originals).length?{meetingOriginals:originals}:{}),...(meetings.length?{meetings}:{}),...(templates.length?{templates}:{}),...(releases.length?{releases}:{}),...(governance?{governance}:{}),...(operations?{operations}:{}),...(specialty?{specialty}:{}),...(acceptance?{acceptance}:{}),...(planning?{planning}:{})},'バックアップ復元','全体'));
+ const portfolio=mergePortfolio(current.portfolio,next.portfolio,next.projects);
+ return validateData(record({...next,...(genre?{genreOriginals:genre}:{}),...(Object.keys(originals).length?{meetingOriginals:originals}:{}),...(meetings.length?{meetings}:{}),...(templates.length?{templates}:{}),...(releases.length?{releases}:{}),...(governance?{governance}:{}),...(operations?{operations}:{}),...(specialty?{specialty}:{}),...(acceptance?{acceptance}:{}),...(planning?{planning}:{}),...(portfolio?{portfolio}:{})},'バックアップ復元','全体'));
 }
 export async function loadRecovery():Promise<Data|null>{
  const db=await openDB();return new Promise((resolve,reject)=>{const tx=db.transaction('state','readonly');const req=tx.objectStore('state').get('before-restore');req.onsuccess=()=>{try{resolve(req.result===undefined?null:validateData(req.result));}catch(e){reject(e);}};req.onerror=()=>reject(req.error);tx.oncomplete=()=>db.close();tx.onabort=()=>{db.close();reject(tx.error);};});
@@ -155,7 +159,7 @@ export function backupRecordDiff(current:Data,incoming:Data){
 export function compareBackupRecords(current:Data,effective:Data){
  const rows:{kind:string;id:string;change:'追加'|'変更'|'除外';fields:string[]}[]=[];
  function diff<T extends {id:string}>(kind:string,before:readonly T[],after:readonly T[]){const a=new Map(before.map(x=>[x.id,x])),b=new Map(after.map(x=>[x.id,x]));for(const [id,x] of b){const old=a.get(id);if(!old)rows.push({kind,id,change:'追加',fields:[]});else if(JSON.stringify(old)!==JSON.stringify(x)){const o=old as Record<string,unknown>,v=x as Record<string,unknown>;rows.push({kind,id,change:'変更',fields:[...new Set([...Object.keys(o),...Object.keys(v)])].filter(k=>JSON.stringify(o[k])!==JSON.stringify(v[k]))})}}for(const id of a.keys())if(!b.has(id))rows.push({kind,id,change:'除外',fields:[]})}
- diff('作品',current.projects,effective.projects);diff('会議',current.meetings??[],effective.meetings??[]);diff('版',current.releases??[],effective.releases??[]);diff('仕様依存',current.planning?.edges??[],effective.planning?.edges??[]);diff('マイルストーン',current.planning?.milestones??[],effective.planning?.milestones??[]);diff('受入',current.acceptance??[],effective.acceptance??[]);diff('計画テンプレート',current.planning?.planTemplates??[],effective.planning?.planTemplates??[]);
+ diff('作品',current.projects,effective.projects);diff('会議',current.meetings??[],effective.meetings??[]);diff('版',current.releases??[],effective.releases??[]);diff('仕様依存',current.planning?.edges??[],effective.planning?.edges??[]);diff('マイルストーン',current.planning?.milestones??[],effective.planning?.milestones??[]);diff('受入',current.acceptance??[],effective.acceptance??[]);diff('計画テンプレート',current.planning?.planTemplates??[],effective.planning?.planTemplates??[]);diff('作品依存',current.portfolio?.edges??[],effective.portfolio?.edges??[]);
  return rows
 }
 export function recoveryDiagnostics(current:Data,incoming:Data){try{return {ok:true,changes:backupRecordDiff(current,incoming),error:''}}catch(e){return {ok:false,changes:[],error:String(e)}}}
