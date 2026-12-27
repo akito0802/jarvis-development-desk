@@ -473,3 +473,17 @@ test('categorized plan templates retain category through validation and old revi
 test('protected restore candidate preserves selected meeting and version records without mutation',()=>{
  const x=evidenceFixture(),old=x.d,current={...old,meetings:old.meetings!.map(m=>({...m,title:'Current meeting'})),releases:old.releases!.map(r=>({...r,goal:'Current goal'}))};const before=JSON.stringify(current);const conflicts=protectedRestoreConflicts(current,old);assert.equal(conflicts.length,2);assert.throws(()=>keepCurrentProtectedCandidate(current,old,['meeting:'+x.mid]));const next=keepCurrentProtectedCandidate(current,old,['meeting:'+x.mid,'release:'+x.rid]);assert.equal(next.meetings![0].title,'Current meeting');assert.equal(next.releases![0].goal,'Current goal');assert.equal(JSON.stringify(current),before);
 });
+
+import {addReleaseCondition,recordReleaseCondition} from '../src/release.ts';
+import {makeWorkspaceBundle,inspectWorkspaceBundle} from '../src/workspaceBundle.ts';
+test('additional release conditions never replace the standard gate and persist manual history',()=>{
+ const x=evidenceFixture(),before=x.d;let d=addReleaseCondition(before,x.rid,'Device checks');const c=d.releases![0].conditions![0];assert.equal(releaseGate(d,d.releases![0]).checks.at(-1)?.ok,false);
+ assert.throws(()=>recordReleaseCondition(d,x.rid,c.id,true,''));
+ d=recordReleaseCondition(d,x.rid,c.id,true,'Manual evidence');assert.equal(releaseGate(d,d.releases![0]).checks.at(-1)?.ok,true);assert.equal(releaseGate(d,d.releases![0]).ready,false);
+ d=recordReleaseCondition(d,x.rid,c.id,false,'Regression');assert.equal(releaseGate(d,d.releases![0]).checks.at(-1)?.ok,false);assert.equal(validateData(JSON.parse(JSON.stringify(d))).releases![0].conditions![0].history.length,2);assert.throws(()=>prepareRestore(d,before));
+});
+test('combined workspace backup validates every section and reports restore conflict without writing',()=>{
+ const x=evidenceFixture(),map=new Map([['jdd-theme','light'],['unrelated-secret','excluded']]),storage={getItem:(k:string)=>map.get(k)??null},archive=makeWorkspaceBundle(x.d,storage);
+ assert.equal(archive.preferences.settings['jdd-theme'],'light');assert.ok(!JSON.stringify(archive).includes('unrelated-secret'));assert.equal(inspectWorkspaceBundle(archive,x.d).restoreError,'');
+ const current={...x.d,releases:x.d.releases!.map(r=>({...r,goal:'New goal'}))},before=JSON.stringify(current);assert.ok(inspectWorkspaceBundle(archive,current).restoreError);assert.equal(JSON.stringify(current),before);assert.throws(()=>inspectWorkspaceBundle({...archive,githubSnapshots:[{repo:'bad'}]},current));assert.throws(()=>inspectWorkspaceBundle({...archive,preferences:{schema:1,kind:'jdd-device-preferences',settings:{'unrelated-secret':'bad'}}},current));
+});
