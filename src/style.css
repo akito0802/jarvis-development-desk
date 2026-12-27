@@ -121,3 +121,6 @@ main[data-room] .panel>details>summary{padding-block:6px}
 .project-virtual-row>div{min-width:0;display:flex;flex-direction:column;gap:5px}
 .project-virtual-row strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.project-virtual-row button{flex-shrink:0}
 @media(max-width:500px){.room-context{padding:9px 12px;margin-bottom:14px}.room-index{font-size:20px}.room-context>div>span{font-size:12px}.project-virtual-row{padding:8px 10px}.project-virtual-row button{min-height:44px}}
+
+/* Round 39 portfolio */
+.portfolio-dashboard .portfolio-row{border-left:3px solid var(--room-accent,var(--accent));padding:14px;margin:10px 0}.portfolio-row .line{gap:8px;align-items:flex-start}.portfolio-row .line>strong{min-width:0;overflow-wrap:anywhere}.portfolio-dashboard select,.portfolio-dashboard input[type=search]{width:100%;margin-block:5px}.portfolio-dashboard .entry-card>p{font-variant-numeric:tabular-nums}.portfolio-dashboard .council-stats strong{color:var(--accent)}@media(max-width:500px){.portfolio-row .line{flex-wrap:wrap}.portfolio-dashboard .council-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.portfolio-row button{width:100%}}
