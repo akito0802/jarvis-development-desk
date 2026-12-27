@@ -544,3 +544,15 @@ test('batch milestone details preserve unrelated records and reject invalid chan
  assert.throws(()=>batchMilestoneDetails(d,'test',[a.id,'missing'],{releaseId:x.rid}));assert.throws(()=>batchMilestoneDetails(d,'test',[a.id],{appendSpecIds:['Q999-001']}));assert.throws(()=>batchMilestoneDetails(d,'test',[a.id],{releaseId:'missing'}));assert.equal(JSON.stringify(d),before);
  const next=batchMilestoneDetails(d,'test',[a.id,b.id],{releaseId:x.rid,appendSpecIds:['Q018-065','Q018-064']});assert.deepEqual(next.planning!.milestones[0].specIds,['Q018-064','Q018-065']);assert.equal(next.planning!.milestones[1].releaseId,x.rid);assert.equal(next.planning!.milestones[0].due,a.due);assert.deepEqual(next.planning!.milestones[0].history!.at(-1)?.specIds,a.specIds);assert.equal(batchMilestoneDetails(next,'test',[a.id],{releaseId:''}).planning!.milestones[0].releaseId,undefined);
 });
+
+import {projectReadiness} from '../src/projectReadiness.ts';
+import {overdueQueue} from '../src/scheduleQueue.ts';
+test('project readiness cannot pass a release with unmet required conditions or missing evidence',()=>{
+ const x=evidenceFixture();let d=addReleaseCondition(x.d,x.rid,'Device verification');
+ const result=projectReadiness(d,'test','2027-01-01');assert.equal(result.ready,false);assert.equal(result.versions.length,1);assert.equal(result.versions[0].checks.find(c=>c.name==='版固有条件（申告）：Device verification')?.ok,false);assert.equal(result.checks.find(c=>c.name==='全登録版の参考品質条件充足')?.ok,false);assert.throws(()=>projectReadiness(d,'missing','2027-01-01'));
+});
+test('overdue queue includes unfinished release dates and ranks active projects without counting closed milestones',()=>{
+ const x=evidenceFixture();let d=putProject(x.d,{...x.d.projects[0],id:'other',name:'Urgent',priority:'S'});d=addMilestone(d,'test','Older','2027-01-01',[]);d=addMilestone(d,'other','Urgent plan','2027-01-02',[]);d=createRelease(d,'other','v2','','2027-01-03');const [a]=d.planning!.milestones;
+ assert.deepEqual(overdueQueue(d,'2027-01-05').map(r=>r.title),['Urgent plan','v2','Older']);assert.equal(overdueQueue(d,'2027-01-05','date')[0].title,'Older');assert.equal(overdueQueue(d,'2027-01-05')[0].daysLate,3);
+ d=setMilestoneStatus(d,a.id,'done');assert.equal(overdueQueue(d,'2027-01-05').length,2);assert.equal(overdueQueue(d,'2027-01-02').length,0);
+});
