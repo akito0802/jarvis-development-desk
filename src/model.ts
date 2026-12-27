@@ -169,3 +169,10 @@ export function keepCurrentPlanningCandidate(current:Data,incoming:Data,selected
  if(p.planTemplates)adjusted.planning.planTemplates=[...(adjusted.planning.planTemplates??[]),...(current.planning?.planTemplates??[]).filter(x=>keep.has('template:'+x.id))];
  return prepareRestore(current,adjusted);
 }
+
+export function inspectBackupText(text:string){
+ const bytes=new TextEncoder().encode(text).length;
+ if(bytes>20*1024*1024)return {ok:false,category:'容量',message:'20MiBの復元上限を超過しています。',bytes};
+ let raw:unknown;try{raw=JSON.parse(text)}catch(e){return {ok:false,category:'JSON構文',message:String(e),bytes}}
+ try{const data=validateData(raw);return {ok:true,category:'整合性',message:'形式・参照・依存関係の検証合格。復元競合は別検査です。',bytes,projects:data.projects.length,milestones:data.planning?.milestones.length??0,templates:data.planning?.planTemplates?.length??0}}catch(e){return {ok:false,category:'保存形式・参照整合性',message:String(e),bytes}}
+}
