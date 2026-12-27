@@ -160,6 +160,17 @@ export function compareBackupRecords(current:Data,effective:Data){
  const rows:{kind:string;id:string;change:'追加'|'変更'|'除外';fields:string[]}[]=[];
  function diff<T extends {id:string}>(kind:string,before:readonly T[],after:readonly T[]){const a=new Map(before.map(x=>[x.id,x])),b=new Map(after.map(x=>[x.id,x]));for(const [id,x] of b){const old=a.get(id);if(!old)rows.push({kind,id,change:'追加',fields:[]});else if(JSON.stringify(old)!==JSON.stringify(x)){const o=old as Record<string,unknown>,v=x as Record<string,unknown>;rows.push({kind,id,change:'変更',fields:[...new Set([...Object.keys(o),...Object.keys(v)])].filter(k=>JSON.stringify(o[k])!==JSON.stringify(v[k]))})}}for(const id of a.keys())if(!b.has(id))rows.push({kind,id,change:'除外',fields:[]})}
  diff('作品',current.projects,effective.projects);diff('会議',current.meetings??[],effective.meetings??[]);diff('版',current.releases??[],effective.releases??[]);diff('仕様依存',current.planning?.edges??[],effective.planning?.edges??[]);diff('マイルストーン',current.planning?.milestones??[],effective.planning?.milestones??[]);diff('受入',current.acceptance??[],effective.acceptance??[]);diff('計画テンプレート',current.planning?.planTemplates??[],effective.planning?.planTemplates??[]);diff('作品依存',current.portfolio?.edges??[],effective.portfolio?.edges??[]);
+ diff('設計資料',current.governance?.documents??[],effective.governance?.documents??[]);
+ diff('meeting-template',current.templates??[],effective.templates??[]);
+ diff('git-evidence',current.governance?.evidence??[],effective.governance?.evidence??[]);
+ diff('change-note',current.governance?.changes??[],effective.governance?.changes??[]);
+ diff('department',current.operations?.departments??[],effective.operations?.departments??[]);
+ diff('agent',current.operations?.agents??[],effective.operations?.agents??[]);
+ diff('mission',current.operations?.missions??[],effective.operations?.missions??[]);
+ diff('module',current.specialty?.modules??[],effective.specialty?.modules??[]);
+ diff('entry',current.specialty?.entries??[],effective.specialty?.entries??[]);
+ diff('asset',current.specialty?.assets??[],effective.specialty?.assets??[]);
+ diff('asset-use',current.specialty?.uses??[],effective.specialty?.uses??[]);
  return rows
 }
 export function recoveryDiagnostics(current:Data,incoming:Data){try{return {ok:true,changes:backupRecordDiff(current,incoming),error:''}}catch(e){return {ok:false,changes:[],error:String(e)}}}
@@ -185,6 +196,16 @@ export function protectedRestoreConflicts(current:Data,incoming:Data){
  const rows:{kind:string;id:string;name:string}[]=[...planningRestoreConflicts(current,incoming)];
  function compare<T extends {id:string}>(kind:string,a:T[],b:T[],name:(x:T)=>string){const map=new Map(a.map(x=>[x.id,x]));for(const x of b){const old=map.get(x.id);if(old&&JSON.stringify(old)!==JSON.stringify(x))rows.push({kind,id:x.id,name:name(old)})}}
  compare('meeting',current.meetings??[],incoming.meetings??[],x=>x.title);compare('release',current.releases??[],incoming.releases??[],x=>x.name);compare('document',current.governance?.documents??[],incoming.governance?.documents??[],x=>x.revisions.at(-1)?.title??x.id);
+ compare('meeting-template',current.templates??[],incoming.templates??[],x=>x.name);
+ compare('git-evidence',current.governance?.evidence??[],incoming.governance?.evidence??[],x=>x.note);
+ compare('change-note',current.governance?.changes??[],incoming.governance?.changes??[],x=>x.text);
+ compare('department',current.operations?.departments??[],incoming.operations?.departments??[],x=>x.name);
+ compare('agent',current.operations?.agents??[],incoming.operations?.agents??[],x=>x.name);
+ compare('mission',current.operations?.missions??[],incoming.operations?.missions??[],x=>x.title);
+ compare('module',current.specialty?.modules??[],incoming.specialty?.modules??[],x=>x.name);
+ compare('entry',current.specialty?.entries??[],incoming.specialty?.entries??[],x=>x.title);
+ compare('asset',current.specialty?.assets??[],incoming.specialty?.assets??[],x=>x.name);
+ compare('asset-use',current.specialty?.uses??[],incoming.specialty?.uses??[],x=>x.purpose);
  return rows
 }
 export function keepCurrentProtectedCandidate(current:Data,incoming:Data,selected:string[]):Data{
@@ -193,7 +214,10 @@ export function keepCurrentProtectedCandidate(current:Data,incoming:Data,selecte
  const adjusted:Data={...valid};
  if(valid.meetings)adjusted.meetings=replace('meeting',current.meetings??[],valid.meetings);
  if(valid.releases)adjusted.releases=replace('release',current.releases??[],valid.releases);
- if(valid.governance)adjusted.governance={...valid.governance,documents:replace('document',current.governance?.documents??[],valid.governance.documents)};
+ if(valid.templates)adjusted.templates=replace('meeting-template',current.templates??[],valid.templates);
+ if(valid.governance)adjusted.governance={...valid.governance,documents:replace('document',current.governance?.documents??[],valid.governance.documents),evidence:replace('git-evidence',current.governance?.evidence??[],valid.governance.evidence),changes:replace('change-note',current.governance?.changes??[],valid.governance.changes)};
+ if(valid.operations)adjusted.operations={...valid.operations,departments:replace('department',current.operations?.departments??[],valid.operations.departments),agents:replace('agent',current.operations?.agents??[],valid.operations.agents),missions:replace('mission',current.operations?.missions??[],valid.operations.missions)};
+ if(valid.specialty)adjusted.specialty={...valid.specialty,modules:replace('module',current.specialty?.modules??[],valid.specialty.modules),entries:replace('entry',current.specialty?.entries??[],valid.specialty.entries),assets:replace('asset',current.specialty?.assets??[],valid.specialty.assets),uses:replace('asset-use',current.specialty?.uses??[],valid.specialty.uses)};
  if(valid.planning)adjusted.planning={...valid.planning,milestones:replace('milestone',current.planning?.milestones??[],valid.planning.milestones),...(valid.planning.planTemplates?{planTemplates:replace('template',current.planning?.planTemplates??[],valid.planning.planTemplates)}:{})};
  return prepareRestore(current,adjusted)
 }
