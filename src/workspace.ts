@@ -37,7 +37,7 @@ export function projectPackage(d:Data,pid:string):Data{
  return validateData({schema:1,projects:[p],history:[],meetings,releases,...(d.planning?{planning:{edges:[],milestones:d.planning.milestones.filter(m=>m.projectId===pid)}}:{}),governance:{documents:(g?.documents??[]).filter(x=>x.projectId===pid),evidence:(g?.evidence??[]).filter(x=>ids.has(x.releaseId)),changes:(g?.changes??[]).filter(x=>ids.has(x.releaseId))},operations:{missions,agents,departments:(o?.departments??[]).filter(x=>departmentIds.has(x.id))},specialty:{modules,assets,entries:(s?.entries??[]).filter(e=>moduleIds.has(e.moduleId)),uses:(s?.uses??[]).filter(u=>u.projectId===pid&&assetIds.has(u.assetId))}})
 }
 export function restoreProjectPackage(current:Data,input:unknown):Data{
- const incoming=validateData(input);if(incoming.projects.length!==1||incoming.genreOriginals||incoming.meetingOriginals||incoming.templates?.length||incoming.acceptance?.length||incoming.planning?.edges.length||incoming.planning?.removedEdges?.length||incoming.planning?.planTemplates?.length||incoming.history.length)throw Error('作品単位のバックアップ形式が必要');
+ const incoming=validateData(input);if(incoming.projects.length!==1||incoming.genreOriginals||incoming.meetingOriginals||incoming.templates?.length||incoming.acceptance?.length||incoming.planning?.edges.length||incoming.planning?.removedEdges?.length||incoming.planning?.planTemplates?.length||incoming.portfolio||incoming.history.length)throw Error('作品単位のバックアップ形式が必要');
  const p=incoming.projects[0],existing=current.projects.find(x=>x.id===p.id);
  if(existing&&JSON.stringify(existing)!==JSON.stringify(p))throw Error('作品情報が競合しています。上書きしません');
  if(!existing&&current.projects.length>=20000)throw Error('作品登録上限を超過');
