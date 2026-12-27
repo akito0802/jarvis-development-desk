@@ -492,3 +492,15 @@ import {specificationAuditGroups,specificationWorkPacket} from '../src/specCatal
 test('formal specification coverage partitions all 2950 IDs without treating missing records as implementation failure',()=>{
  const groups=specificationAuditGroups(blank(),'a'.repeat(40));assert.equal(groups.reduce((n,g)=>n+g.total,0),2950);assert.equal(groups.reduce((n,g)=>n+g.linked,0),0);assert.equal(groups.reduce((n,g)=>n+g.manualRecorded,0),0);assert.equal(groups.reduce((n,g)=>n+g.needsReview,0),2950);const p=specificationWorkPacket(blank(),'A'.repeat(40),'Q018',10);assert.equal(p.items.length,10);assert.equal(p.remaining,100);assert.equal(p.sha,'a'.repeat(40));assert.ok(p.items.every(x=>x.id.startsWith('Q018-')&&x.manualResult==='missing'));assert.match(p.note,/未実装の証明ではない/);assert.throws(()=>specificationWorkPacket(blank(),'a'.repeat(40),'Q999',10));assert.throws(()=>specificationWorkPacket(blank(),'a'.repeat(40),'',101));
 });
+
+import {mergeSnapshotHistory,restoreSnapshotHistory,SNAPSHOT_HISTORY_KEY} from '../src/githubSnapshot.ts';
+test('protected recovery keeps selected team and GitHub evidence records and lists field changes',()=>{
+ const x=evidenceFixture();let old=addDepartment(x.d,'Engineering');old=addGitEvidence(old,x.rid,'commit','https://github.com/example/repo/commit/'+'a'.repeat(40),'Old note');
+ const dep=old.operations!.departments[0],ev=old.governance!.evidence[0],current={...old,operations:{...old.operations!,departments:[{...dep,name:'Current engineering'}]},governance:{...old.governance!,evidence:[{...ev,note:'Current note'}]}};
+ const before=JSON.stringify(current),conflicts=protectedRestoreConflicts(current,old);assert.equal(conflicts.length,2);assert.throws(()=>keepCurrentProtectedCandidate(current,old,['department:'+dep.id]));const next=keepCurrentProtectedCandidate(current,old,['department:'+dep.id,'git-evidence:'+ev.id]);assert.equal(next.operations!.departments[0].name,'Current engineering');assert.equal(next.governance!.evidence[0].note,'Current note');assert.equal(JSON.stringify(current),before);assert.deepEqual(compareBackupRecords(old,current).find(r=>r.kind==='department')?.fields,['name']);
+});
+test('snapshot history restore preserves existing observations and rejects conflicting identities or overflow',()=>{
+ const base=validateSnapshot({repo:'example/repo',at:'2027-01-01T00:00:00Z',commits:[],branches:[],pulls:[],runs:[],pages:'',errors:[]}),next={...base,at:'2027-01-02T00:00:00Z'};
+ const map=new Map([[SNAPSHOT_HISTORY_KEY,JSON.stringify([base])]]),storage={getItem:(k:string)=>map.get(k)??null,setItem:(k:string,v:string)=>{map.set(k,v)}};
+ assert.equal(restoreSnapshotHistory(storage,[next,base]),2);const before=map.get(SNAPSHOT_HISTORY_KEY);assert.throws(()=>restoreSnapshotHistory(storage,[{...base,errors:['changed']}]));assert.equal(map.get(SNAPSHOT_HISTORY_KEY),before);assert.throws(()=>mergeSnapshotHistory([base],Array.from({length:10},(_,i)=>({...base,at:'2027-02-'+String(i+1).padStart(2,'0')+'T00:00:00Z'}))));assert.equal(restoreSnapshotHistory(storage,[next]),2);
+});
