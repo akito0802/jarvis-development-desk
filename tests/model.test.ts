@@ -530,3 +530,17 @@ test('save failure diagnostics distinguish browser quota, permission and concurr
  assert.equal(classifySaveFailure(new Error('別のタブでデータが更新されました。再読み込みしてください。')).kind,'conflict');
  assert.equal(classifySaveFailure(new Error('generic')).kind,'other');
 });
+
+import {reinstatePortfolioEdge} from '../src/portfolio.ts';
+import {batchMilestoneDetails} from '../src/planning.ts';
+test('portfolio dependency reinstatement advances generation and stale backups cannot undo newer decisions',()=>{
+ const x=evidenceFixture();const base=putProject(x.d,{...x.d.projects[0],id:'other',name:'Other'}),old=addPortfolioEdge(base,'test','other'),id=old.portfolio!.edges[0].id,removed=removePortfolioEdge(old,id);
+ assert.throws(()=>addPortfolioEdge(removed,'test','other'));const reinstated=reinstatePortfolioEdge(removed,id);assert.equal(reinstated.portfolio!.edges[0].revision,2);assert.equal(prepareRestore(reinstated,removed).portfolio!.edges[0].revision,2);
+ const removed2=removePortfolioEdge(reinstated,id);assert.equal(prepareRestore(removed2,reinstated).portfolio!.edges.length,0);assert.equal(prepareRestore(removed2,old).portfolio!.removedRevisions![id],2);
+ const reverse=addPortfolioEdge(removed,'other','test');assert.throws(()=>reinstatePortfolioEdge(reverse,id),/循環/);assert.deepEqual(validateData(JSON.parse(JSON.stringify(removed2))).portfolio,removed2.portfolio);
+});
+test('batch milestone details preserve unrelated records and reject invalid changes atomically',()=>{
+ const x=evidenceFixture();let d=addMilestone(x.d,'test','A','2027-01-02',['Q018-064'],'2027-01-01');d=addMilestone(d,'test','B','2027-01-03',[],'2027-01-02');const [a,b]=d.planning!.milestones;const before=JSON.stringify(d);
+ assert.throws(()=>batchMilestoneDetails(d,'test',[a.id,'missing'],{releaseId:x.rid}));assert.throws(()=>batchMilestoneDetails(d,'test',[a.id],{appendSpecIds:['Q999-001']}));assert.throws(()=>batchMilestoneDetails(d,'test',[a.id],{releaseId:'missing'}));assert.equal(JSON.stringify(d),before);
+ const next=batchMilestoneDetails(d,'test',[a.id,b.id],{releaseId:x.rid,appendSpecIds:['Q018-065','Q018-064']});assert.deepEqual(next.planning!.milestones[0].specIds,['Q018-064','Q018-065']);assert.equal(next.planning!.milestones[1].releaseId,x.rid);assert.equal(next.planning!.milestones[0].due,a.due);assert.deepEqual(next.planning!.milestones[0].history!.at(-1)?.specIds,a.specIds);assert.equal(batchMilestoneDetails(next,'test',[a.id],{releaseId:''}).planning!.milestones[0].releaseId,undefined);
+});
