@@ -556,3 +556,16 @@ test('overdue queue includes unfinished release dates and ranks active projects 
  assert.deepEqual(overdueQueue(d,'2027-01-05').map(r=>r.title),['Urgent plan','v2','Older']);assert.equal(overdueQueue(d,'2027-01-05','date')[0].title,'Older');assert.equal(overdueQueue(d,'2027-01-05')[0].daysLate,3);
  d=setMilestoneStatus(d,a.id,'done');assert.equal(overdueQueue(d,'2027-01-05').length,2);assert.equal(overdueQueue(d,'2027-01-02').length,0);
 });
+
+import {nestedFieldChanges,compareBackupRecordDetails} from '../src/model.ts';
+import {projectTimeline} from '../src/projectTimeline.ts';
+test('nested generation differences compare stable identity, before/after values, ordering and bounded output',()=>{
+ const left={rows:[{id:'a',value:1},{id:'b',value:2}]},right={rows:[{id:'b',value:3},{id:'a',value:1}]};
+ const result=nestedFieldChanges(left,right);assert.ok(result.changes.some(c=>c.path==='$["rows"][id="b"]["value"]'&&c.before===2&&c.after===3));assert.ok(result.changes.some(c=>c.path.includes('[順序]')));assert.equal(result.truncated,false);
+ assert.equal(nestedFieldChanges([1,2,3],[4,5,6],1).truncated,true);assert.equal(nestedFieldChanges({a:1},{a:1}).changes.length,0);
+ const x=evidenceFixture();const next=setTaskSpecs(x.d,x.mid,x.tid,x.taskId,['Q018-064']);const detail=compareBackupRecordDetails(x.d,next,'会議',x.mid);assert.ok(detail.changes.some(c=>c.path.includes('specIds')&&Array.isArray(c.after)&&c.after.includes('Q018-064')));assert.throws(()=>compareBackupRecordDetails(x.d,next,'会議','missing'));
+});
+test('project timeline includes dated linked quality and evidence events but never other project or unscoped logs',()=>{
+ const x=evidenceFixture();let d=appendTaskEvidence(x.d,x.mid,x.tid,x.taskId,'implementation','https://example.org/qa','Build note','unverified');d=addCase(d,x.rid,'Fixture QA','Expected',true,x.taskId);const cid=d.releases![0].cases[0].id;d=addRun(d,x.rid,cid,'fail','Fixture failure','');d=addBug(d,x.rid,'Fixture defect','major',cid,'Report');d=putProject(d,{...d.projects[0],id:'other',name:'Other'});d=createMeeting(d,'Other private meeting','other');
+ const rows=projectTimeline(d,'test');assert.ok(rows.some(r=>r.kind==='試験'&&r.detail.includes('Fixture failure')));assert.ok(rows.some(r=>r.kind==='不具合'));assert.ok(rows.some(r=>r.kind==='タスク証拠'));assert.ok(rows.some(r=>r.kind==='採用決定'));assert.ok(!rows.some(r=>r.title.includes('Other private meeting')));assert.equal(new Set(rows.map(r=>r.id)).size,rows.length);assert.ok(rows.every((r,i)=>!i||Date.parse(rows[i-1].at)>=Date.parse(r.at)));
+});
