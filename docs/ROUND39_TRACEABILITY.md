@@ -11,7 +11,7 @@
 |03|作品間の優先順位管理|PortfolioDashboard.tsx|コード候補|
 |04|作品間の依存関係管理|portfolio.ts / PortfolioDashboard.tsx|追加：世代付き再登録・古い解除/有効記録の保護、CI未確定|
 |05|開発停滞作品の抽出|portfolio.ts|部分：更新日による候補|
-|06|作品別の完成判定|PortfolioDashboard.tsx|部分：手動記録の参考判定|
+|06|作品別の完成判定|projectReadiness.ts / PortfolioDashboard.tsx|追加：全登録版の品質条件・不足理由の表示、正式受入とは別|
 |07|作品別の開発履歴タイムライン|PortfolioDashboard.tsx|部分：IDで帰属できる範囲|
 |08|作品ごとの開発計画テンプレート|PlanTemplates.tsx / planning.ts|コード候補|
 |09|複数作品の進捗比較|PortfolioDashboard.tsx|コード候補：6作品まで|
@@ -34,7 +34,7 @@
 |26|工数超過理由の分類集計|WorkDashboard.tsx|部分：理由の完全一致集計|
 |27|バージョン別完成条件の設定|release.ts / GovernanceRooms.tsx|コード候補：追加必須条件|
 |28|開発予定のカレンダー表示|ScheduleCalendar.tsx|コード候補|
-|29|期限超過の優先対応キュー|ScheduleCalendar.tsx|コード候補|
+|29|期限超過の優先対応キュー|scheduleQueue.ts / ScheduleCalendar.tsx|追加：優先度・期限順、予定種別、ページ分割・JSON出力|
 |30|期間別の開発実績レポート|WorkDashboard.tsx|部分：予定日基準のJSON|
 |31|開発司令室の個別レイアウト刷新|App.tsx / CommandWidgets.tsx|部分：全面刷新未受入|
 |32|プロジェクトカードの高品質化|style.css / App.tsx|部分：デザイン受入未確認|
@@ -103,3 +103,6 @@ PR #6 Pages 52096566424 は366/366合格、2026-12-27 19:52 JST公開成功、�
 
 ## 追補：CI #191・#192と継続開発
 CI #191 (52097904501) 370/370合格、CI #192 (52098023821) 377/377合格、依存監査0。PR #7 main統合 140f744f0e03620fc76846f2d8126cc59e6d70f2。PR #8の重複修正競合を解消し、合格時の5ファイルを同一blobで再配置した新SHA ddfb0c22671c01e7f93146398a25e21c24668ece はCI #193再検証中。追加分：依存関係の世代管理と再登録、関連版・仕様の原子的な一括編集。正式受入は未判定。
+
+## 追補：PR #7公開、PR #8・#9統合、参考完成条件と期限管理
+PR #7 Pages 52170249408：370/370合格、2026-12-28 06:05 JST公開成功、監査0。CI #193 (52170450767) 377/377合格、PR #8 main 152ed56519b450b594040a9b0bf34364280b2b4b。CI #194 (52170783742) 379/379合格、PR #9 main be9fde8c515601bbf1e08fa7269a51edc4ea766c。監査0。両main公開CIの結果は別途確認。追加分：全登録版の参考品質条件、理由付き完成判定・報告書、期限超過キューの優先度・種別・出力。新規CI未確定。正式受入・実機検証・全面UI刷新は未完了。
