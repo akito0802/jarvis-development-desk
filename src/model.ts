@@ -240,3 +240,32 @@ export function classifySaveFailure(error:unknown){
  if(['SecurityError','InvalidStateError','NotAllowedError','UnknownError'].includes(name))return {kind:'access',label:'保存領域へのアクセス失敗',advice:'未保存候補を出力し、ブラウザの保存許可や利用環境を確認してください。'} as const;
  return {kind:'other',label:'保存処理を完了できませんでした',advice:'未保存候補を出力し、原因を確認してください。自動で再試行・上書きは行いません。'} as const
 }
+
+/** Bounded nested comparison; stable ID arrays compare by identity rather than index. */
+export function nestedFieldChanges(before:unknown,after:unknown,limit=100){
+ if(!Number.isSafeInteger(limit)||limit<1||limit>500)throw Error('差分上限不正');
+ const changes:{path:string;change:'追加'|'変更'|'除外';before?:unknown;after?:unknown}[]=[];let truncated=false;
+ function walk(a:unknown,b:unknown,path:string,depth:number){
+  if(Object.is(a,b)||JSON.stringify(a)===JSON.stringify(b))return;
+  if(changes.length>=limit){truncated=true;return}
+  if(depth<20&&a!==null&&b!==null&&typeof a==='object'&&typeof b==='object'&&Array.isArray(a)===Array.isArray(b)){
+   if(Array.isArray(a)&&Array.isArray(b)){
+    const keyed=(rows:unknown[])=>rows.every(v=>v&&typeof v==='object'&&'id' in v&&typeof v.id==='string')&&new Set(rows.map(v=>(v as {id:string}).id)).size===rows.length;
+    if(keyed(a)&&keyed(b)){const am=new Map(a.map(v=>[v.id,v])),bm=new Map(b.map(v=>[v.id,v]));for(const id of new Set([...am.keys(),...bm.keys()])){walk(am.get(id),bm.get(id),path+'[id='+JSON.stringify(id)+']',depth+1);if(truncated)break}
+     if(!truncated&&a.length===b.length&&a.every(v=>bm.has(v.id))&&a.some((v,i)=>v.id!==b[i].id))walk(a.map(v=>v.id),b.map(v=>v.id),path+'[順序]',depth+1);
+    }else for(let i=0;i<Math.max(a.length,b.length);i++){walk(a[i],b[i],path+'['+i+']',depth+1);if(truncated)break}
+   }else{const ao=a as Record<string,unknown>,bo=b as Record<string,unknown>;for(const k of new Set([...Object.keys(ao),...Object.keys(bo)])){walk(Object.hasOwn(ao,k)?ao[k]:undefined,Object.hasOwn(bo,k)?bo[k]:undefined,path+'['+JSON.stringify(k)+']',depth+1);if(truncated)break}}
+   return
+  }
+  changes.push({path:path||'$' ,change:a===undefined?'追加':b===undefined?'除外':'変更',...(a===undefined?{}:{before:a}),...(b===undefined?{}:{after:b})})
+ }
+ walk(before,after,'$',0);return {changes,truncated}
+}
+function backupRecordsForKind(d:Data,kind:string):readonly {id:string}[]{
+ switch(kind){
+ case '作品':return d.projects;case '会議':return d.meetings??[];case '版':return d.releases??[];case '仕様依存':return d.planning?.edges??[];case 'マイルストーン':return d.planning?.milestones??[];case '受入':return d.acceptance??[];case '計画テンプレート':return d.planning?.planTemplates??[];case '作品依存':return d.portfolio?.edges??[];case '設計資料':return d.governance?.documents??[];case 'meeting-template':return d.templates??[];case 'git-evidence':return d.governance?.evidence??[];case 'change-note':return d.governance?.changes??[];case 'department':return d.operations?.departments??[];case 'agent':return d.operations?.agents??[];case 'mission':return d.operations?.missions??[];case 'module':return d.specialty?.modules??[];case 'entry':return d.specialty?.entries??[];case 'asset':return d.specialty?.assets??[];case 'asset-use':return d.specialty?.uses??[];default:throw Error('比較対象分類不正')
+ }
+}
+export function compareBackupRecordDetails(before:Data,after:Data,kind:string,id:string,limit=100){
+ const a=backupRecordsForKind(before,kind).find(r=>r.id===id),b=backupRecordsForKind(after,kind).find(r=>r.id===id);if(!a&&!b)throw Error('比較対象記録なし');return {kind,id,...nestedFieldChanges(a,b,limit)}
+}
