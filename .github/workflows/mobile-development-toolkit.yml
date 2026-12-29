@@ -26,6 +26,8 @@ jobs:
           else
             npm install --ignore-scripts --no-audit --no-fund
           fi
+      - name: Verify all resolved dependency versions
+        run: node -e 'const fs=require("node:fs"), crypto=require("node:crypto"); const lock=JSON.parse(fs.readFileSync("package-lock.json","utf8")); const versions=Object.fromEntries(Object.entries(lock.packages).filter(([k])=>k!=="").sort(([a],[b])=>a<b?-1:a>b?1:0).map(([k,v])=>[k,v.version])); const hash=crypto.createHash("sha256").update(JSON.stringify(versions)).digest("hex"); if(hash!=="56ec46e47f0330e0d577affbc691a61dc21958a005f3771076a7aecc9a571ef7") throw Error("Dependency version drift: "+hash); console.log("Verified "+Object.keys(versions).length+" locked package paths")'
       - name: Record dependency tree
         run: npm ls --all --json > dependency-tree.json
       - run: npm test
