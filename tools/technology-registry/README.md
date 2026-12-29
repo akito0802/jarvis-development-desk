@@ -1,0 +1,1 @@
+既存の開発管理本体とは分離した10技術×5作品の管理台帳。検索・絞り込み・手動ステータス・端末保存・JSON書き出し。状態はユーザーの手動記録でありGitHubや接続済みサービスの実際の状態を自動取得しない。Supabase初期状態は保留。node --test tools/technology-registry/registry.test.mjs / ローカルHTTPサーバーで表示。
