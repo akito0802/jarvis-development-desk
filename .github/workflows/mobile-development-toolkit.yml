@@ -1,0 +1,26 @@
+name: Mobile development toolkit
+on:
+  pull_request:
+    paths:
+      - 'tools/mobile-development/**'
+      - '.github/workflows/mobile-development-toolkit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate-toolkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: tools/mobile-development
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps webkit
+      - run: npm run test:browser
