@@ -15,3 +15,6 @@ jobs:
           node-version: '24'
       - run: node --test tools/technology-registry/registry.test.mjs
       - run: node --input-type=module --check < tools/technology-registry/main.js
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install --with-deps webkit
+      - run: npx playwright test --config tools/technology-registry/playwright.config.mjs
