@@ -9,15 +9,15 @@
     "test:browser": "playwright test"
   },
   "dependencies": {
-    "three": "^0.180.0",
-    "@babylonjs/core": "^8.0.0",
-    "phaser": "^3.90.0",
-    "howler": "^2.2.4",
-    "@supabase/supabase-js": "^2.78.0",
-    "@sentry/browser": "^10.0.0"
+    "three": "0.180.0",
+    "@babylonjs/core": "8.56.2",
+    "phaser": "3.90.0",
+    "howler": "2.2.4",
+    "@supabase/supabase-js": "2.121.0",
+    "@sentry/browser": "10.78.3"
   },
   "devDependencies": {
-    "vitest": "^3.2.0",
+    "vitest": "3.2.7",
     "@playwright/test": "1.55.1",
     "vite": "6.4.6"
   }

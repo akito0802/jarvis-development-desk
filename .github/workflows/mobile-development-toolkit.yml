@@ -19,8 +19,29 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Ensure lockfile is unchanged
+        run: git diff --exit-code -- package.json package-lock.json
+      - name: Verify all resolved dependency versions
+        run: |
+          node -e 'const fs=require("node:fs"), crypto=require("node:crypto"); const lock=JSON.parse(fs.readFileSync("package-lock.json","utf8")); const versions=Object.fromEntries(Object.entries(lock.packages).filter(([k])=>k!=="").sort(([a],[b])=>a<b?-1:a>b?1:0).map(([k,v])=>[k,v.version])); const hash=crypto.createHash("sha256").update(JSON.stringify(versions)).digest("hex"); if(hash!=="56ec46e47f0330e0d577affbc691a61dc21958a005f3771076a7aecc9a571ef7") throw Error("Dependency version drift: "+hash); console.log("Verified "+Object.keys(versions).length+" locked package paths")'
+      - name: Record dependency tree
+        run: npm ls --all --json > dependency-tree.json
       - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps webkit
-      - run: npm run test:browser
+      - run: npm run test:browser -- --reporter=line,html
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+      - name: Preserve verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-toolkit-evidence
+          path: |
+            tools/mobile-development/package-lock.json
+            tools/mobile-development/dependency-tree.json
+            tools/mobile-development/playwright-report/
+          if-no-files-found: warn
+          retention-days: 14

@@ -17,8 +17,8 @@
 
 ## 検証手順
 
-Node.js 24を想定。初回は npm install、npm test、npm run build、npx playwright install webkit、npm run test:browser の順で実施。
-初回検証後、依存解決結果とロックファイルを確認して固定する。本番導入は別PRで行う。
+Node.js 24を想定。npm ci、npm test、npm run build、npx playwright install webkit、npm run test:browser の順で実施。
+直接依存9種類と間接依存を含む126パッケージパスを package-lock.json に固定し、CIでバージョンの変化とロックファイルの書き換えを検出する。本番導入は別PRで行う。
 SupabaseとSentryは初期化せず、外部送信・データベース作成・有料契約を行わない。
 OSMはODbLおよび帰属表示・タイル利用方針に従い、必要な地域データを個別に取得する。https://www.openstreetmap.org/copyright
 
@@ -32,3 +32,7 @@ OSMはODbLおよび帰属表示・タイル利用方針に従い、必要な地�
 
 3Dエンジンを同一画面に同時採用する必要はない。各作品の現行構成と重複・互換性を別途確認する。
 モバイルWebKitエミュレーションは実機iPhone検証の代わりにはならない。
+
+## CI検証証跡
+
+CIはコミット済みロックファイルを使用した npm ci を必須とする。ロックファイル、依存関係一覧、ブラウザレポートは Actions の成果物 mobile-toolkit-evidence に14日間保存する。外部通信を遮断・記録するブラウザテストも追加し、Supabase・Sentryの実接続は引き続き保留する。
