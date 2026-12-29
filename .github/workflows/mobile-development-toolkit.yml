@@ -19,8 +19,29 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --ignore-scripts --no-audit --no-fund
+          else
+            npm install --ignore-scripts --no-audit --no-fund
+          fi
+      - name: Record dependency tree
+        run: npm ls --all --json > dependency-tree.json
       - run: npm test
       - run: npm run build
       - run: npx playwright install --with-deps webkit
-      - run: npm run test:browser
+      - run: npm run test:browser -- --reporter=line,html
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+      - name: Preserve verification evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-toolkit-evidence
+          path: |
+            tools/mobile-development/package-lock.json
+            tools/mobile-development/dependency-tree.json
+            tools/mobile-development/playwright-report/
+          if-no-files-found: warn
+          retention-days: 14
