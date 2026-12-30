@@ -569,3 +569,20 @@ test('project timeline includes dated linked quality and evidence events but nev
  const x=evidenceFixture();let d=appendTaskEvidence(x.d,x.mid,x.tid,x.taskId,'implementation','https://example.org/qa','Build note','unverified');d=addCase(d,x.rid,'Fixture QA','Expected',true,x.taskId);const cid=d.releases![0].cases[0].id;d=addRun(d,x.rid,cid,'fail','Fixture failure','');d=addBug(d,x.rid,'Fixture defect','major',cid,'Report');d=putProject(d,{...d.projects[0],id:'other',name:'Other'});d=createMeeting(d,'Other private meeting','other');
  const rows=projectTimeline(d,'test');assert.ok(rows.some(r=>r.kind==='試験'&&r.detail.includes('Fixture failure')));assert.ok(rows.some(r=>r.kind==='不具合'));assert.ok(rows.some(r=>r.kind==='タスク証拠'));assert.ok(rows.some(r=>r.kind==='採用決定'));assert.ok(!rows.some(r=>r.title.includes('Other private meeting')));assert.equal(new Set(rows.map(r=>r.id)).size,rows.length);assert.ok(rows.every((r,i)=>!i||Date.parse(rows[i-1].at)>=Date.parse(r.at)));
 });
+
+import {deletedRecords,restoreDeletedRecord} from '../src/deletedRecords.ts';
+import {qualityQueue} from '../src/qualityQueue.ts';
+test('central deleted record recovery supports five classes and preserves reference constraints',()=>{
+ let d=putProject(blank(),project);d=putProject(d,{...project,id:'other',name:'Other',archived:false});d=addMilestone(d,'test','Plan','2027-01-05',[],'2027-01-01');const mid=d.planning!.milestones[0].id;d=savePlanTemplate(d,makePlanTemplate(d,'test','Template'));const tid=d.planning!.planTemplates![0].id;
+ d=addSpecEdge(d,'Q018-001','Q018-002');const eid=d.planning!.edges[0].id;d=addPortfolioEdge(d,'test','other');const pid=d.portfolio!.edges[0].id;
+ d=deleteMilestone(d,mid);d=deletePlanTemplate(d,tid);d=removeSpecEdge(d,eid);d=removePortfolioEdge(d,pid);d=changeProject(d,'test',{deleted:true},'trash');
+ const before=JSON.stringify(d);assert.equal(deletedRecords(d).length,5);assert.throws(()=>restoreDeletedRecord(d,'milestone',mid));assert.throws(()=>restoreDeletedRecord(d,'portfolio-edge',pid));assert.equal(JSON.stringify(d),before);
+ let next=restoreDeletedRecord(d,'project','test');for(const row of deletedRecords(next))next=restoreDeletedRecord(next,row.kind,row.id);
+ assert.equal(deletedRecords(next).length,0);assert.equal(next.projects.find(p=>p.id==='test')?.deleted,false);assert.equal(next.portfolio!.edges[0].revision,2);assert.ok(next.planning!.edges[0].revision);assert.equal(JSON.stringify(d),before);
+ assert.throws(()=>restoreDeletedRecord(next,'project','test'));assert.deepEqual(validateData(JSON.parse(JSON.stringify(next))),next);
+ const archived=changeProject(d,'test',{archived:true},'archive');assert.equal(restoreDeletedRecord(archived,'project','test').projects.find(p=>p.id==='test')?.archived,true);
+});
+test('quality queue filters latest state, required unmet, defect severity and normalized query without mutation',()=>{
+ const x=evidenceFixture();let d=addCase(x.d,x.rid,'ＡＢＣ case','Expected',true,x.taskId);d=addCase(d,x.rid,'Optional','Other',false,'');const c=d.releases![0].cases[0];d=addRun(d,x.rid,c.id,'fail','Failure','');d=addBug(d,x.rid,'Critical issue','critical',c.id,'Report',['Q018-064']);d=addBug(d,x.rid,'Minor issue','minor','','Minor report');
+ const r=d.releases![0],before=JSON.stringify(r);assert.equal(qualityQueue(r,'abc','fail','','').cases.length,1);assert.equal(qualityQueue(r,'','required','','').cases.length,1);assert.equal(qualityQueue(r,'','untested','','').cases[0].title,'Optional');assert.equal(qualityQueue(r,'Q018-064','','unresolved','critical').bugs.length,1);assert.equal(qualityQueue(r,'','','unresolved','minor').bugs[0].title,'Minor issue');assert.equal(JSON.stringify(r),before);
+});
