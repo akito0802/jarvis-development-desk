@@ -14,3 +14,6 @@ export function differenceReport(raw,state){const preview=previewBackup(raw,stat
 
 export function projectProgress(state){return portfolioAdoption(state).map(row=>({...row,adoptedPercent:Math.round(row.adopted/row.total*100)}));}
 export const evidenceLinks=Object.freeze({'YOKOSUKA WALK':'https://github.com/akito0802/yokosuka-walk/pull/42','Our Blue Days':'https://github.com/akito0802/our-blue-days/pull/16','MYTHOS ATLAS':'https://github.com/akito0802/mythos-atlas/pull/3','JARVIS DEVELOPMENT DESK':'https://github.com/akito0802/jarvis-development-desk/pull/16','Band History Archive':'https://github.com/akito0802/band-history-archive/pull/5'});
+
+const projectPaths=Object.freeze({'YOKOSUKA WALK':['yokosuka-walk','lab-public/3d-benchmark/index.html'],'Our Blue Days':['our-blue-days','lab-public/audio-lab/index.html'],'MYTHOS ATLAS':['mythos-atlas','lab-public/myth-world-lab/index.html'],'JARVIS DEVELOPMENT DESK':['jarvis-development-desk','tools/technology-registry/index.html'],'Band History Archive':['band-history-archive','tools/data-audit/index.html']});
+export function projectLinks(project){if(typeof project!=='string'||!Object.hasOwn(projectPaths,project))return null;const [repo,path]=projectPaths[project],root='https://akito0802.github.io/'+repo+'/';return {home:root,lab:root+path,repository:'https://github.com/akito0802/'+repo};}
