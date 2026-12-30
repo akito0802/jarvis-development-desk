@@ -617,3 +617,10 @@ test('remove one selected snapshot preserves other records and rejects stale sel
  assert.throws(()=>removeSnapshotObservation(storage,a));assert.deepEqual(JSON.parse(raw),[b]);
  raw='{broken';assert.throws(()=>removeSnapshotObservation(storage,b));assert.equal(raw,'{broken');
 });
+
+import {latestProjectActivity} from '../src/projectActivity.ts';
+test('optional recorded activity stale basis preserves project isolation and original mode',()=>{
+ const x=evidenceFixture();let d=addCase(x.d,x.rid,'Activity test','Expected',true,x.taskId);d=addRun(d,x.rid,d.releases![0].cases[0].id,'pass','fixture','');
+ const stamp='2027-03-01T12:00:00Z',old='2020-01-01T00:00:00Z';d={...d,projects:[{...d.projects[0],updatedAt:old},{...d.projects[0],id:'other',name:'Other',updatedAt:old}],releases:d.releases!.map(r=>({...r,cases:r.cases.map(c=>({...c,runs:c.runs.map(run=>({...run,at:stamp}))}))}))};
+ const before=JSON.stringify(d),latest=latestProjectActivity(d);assert.equal(latest.get('test')?.at,stamp);assert.equal(latest.get('test')?.kind,'試験');assert.equal(latest.get('other')?.at,old);assert.equal(portfolioRows(d,'2027-03-05',30).find(r=>r.id==='test')?.stale,true);assert.equal(portfolioRows(d,'2027-03-05',30,'recorded').find(r=>r.id==='test')?.stale,false);assert.equal(portfolioRows(d,'2027-03-05',30,'recorded').find(r=>r.id==='other')?.stale,true);assert.match(portfolioReport(d,'test','2027-03-05',30,'recorded'),/最終観測 2027-03-01T12:00:00Z/);assert.equal(JSON.stringify(d),before);
+});
