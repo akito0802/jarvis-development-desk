@@ -1,0 +1,70 @@
+import {RAW_URL,REPO_ROOT,PROJECTS,POLL_MS,validateLedger,compareRevision,createHandoff} from './bridge.mjs';
+const el=id=>document.getElementById(id);
+const status=el('status'),source=el('sourceLine'),project=el('project'),records=el('records'),request=el('request'),packet=el('packet'),packetStatus=el('packetStatus');
+let current=null,origin='',busy=false;
+function clearPacket(message=''){
+ packet.value='';el('copy').disabled=true;packetStatus.textContent=message;
+}
+function disablePacket(){el('generate').disabled=!current||!request.value.trim()||request.value.length>2500}
+function render(){
+ if(!current)return;
+ if(!project.options.length){
+  for(const [id,name] of Object.entries(PROJECTS)){const opt=document.createElement('option');opt.value=id;opt.textContent=name;project.append(opt)}
+ }
+ project.disabled=false;
+ const row=current.projects.find(p=>p.id===project.value);
+ source.textContent='記録版 '+current.revision+' / 更新 '+current.updatedAt+' / '+origin;
+ const a=document.createElement('a');a.href=REPO_ROOT+row.id+'/commit/'+row.headSha;a.target='_blank';a.rel='noopener noreferrer';a.textContent=row.headSha;
+ el('commit').replaceChildren(document.createTextNode('公開コミット観測：'),a,document.createTextNode(' / '+row.observedAt));
+ records.replaceChildren();const rows=current.records.filter(r=>r.projectId===row.id);
+ if(!rows.length){const p=document.createElement('p');p.textContent='登録済み開発記録なし';records.append(p)}
+ for(const r of rows.slice().reverse()){
+  const article=document.createElement('article'),title=document.createElement('strong'),detail=document.createElement('p'),link=document.createElement('a');
+  title.textContent=r.summary;detail.className='muted';detail.textContent=r.kind+' / '+r.state+' / '+r.observedAt;link.href=r.source;link.target='_blank';link.rel='noopener noreferrer';link.textContent='公開根拠を開く';article.append(title,detail,link);records.append(article);
+ }
+ disablePacket();
+}
+async function read(url){
+ const abort=new AbortController(),timer=setTimeout(()=>abort.abort(),10000);
+ try{
+  const response=await fetch(url,{cache:'no-store',credentials:'omit',redirect:'error',signal:abort.signal,referrerPolicy:'no-referrer'});
+  if(!response.ok)throw Error('HTTP '+response.status);
+  const raw=await response.text();if(raw.length>512000)throw Error('記録が大きすぎます');
+  return validateLedger(JSON.parse(raw));
+ }finally{clearTimeout(timer)}
+}
+async function refresh(){
+ if(busy)return;
+ busy=true;el('refresh').disabled=true;status.textContent='GitHub共有記録を確認中';
+ try{
+  const candidate=await read(RAW_URL),previous=current?.revision;
+  current=compareRevision(current,candidate);origin='GitHub main の共有台帳（取得成功）';
+  if(previous!==current.revision)clearPacket('共有記録が変更されました。引継ぎ文を再生成してください。');
+  render();status.textContent='GitHub共有記録を取得しました';
+ }catch{
+  status.textContent=current?'最新取得に失敗しました。表示中の記録は以前の観測値です。':'共有記録を取得できませんでした';
+  if(current){origin='最終成功記録（今回の取得は失敗）';render()}
+ }finally{busy=false;el('refresh').disabled=false}
+}
+async function start(){
+ busy=true;
+ try{
+  current=await read('./records.json');origin='公開ビルドに同梱された記録';render();
+ }catch{status.textContent='同梱記録を読み込めませんでした'}
+ busy=false;await refresh();
+}
+project.addEventListener('change',()=>{clearPacket('作品を変更しました。再生成してください。');render()});
+request.addEventListener('input',()=>{clearPacket();disablePacket()});
+el('refresh').addEventListener('click',()=>void refresh());
+el('generate').addEventListener('click',()=>{
+ try{packet.value=JSON.stringify(createHandoff(current,project.value,request.value),null,2);el('copy').disabled=false;packetStatus.textContent='引継ぎ文を生成しました。内容を確認してチャットに貼り付けてください。'}
+ catch(e){clearPacket(e instanceof Error?e.message:'生成できませんでした')}
+});
+el('copy').addEventListener('click',async()=>{
+ const value=packet.value;if(!value)return;
+ try{await navigator.clipboard.writeText(value);packetStatus.textContent='コピーしました。チャットに貼り付けてください。'}
+ catch{packet.focus();packet.select();packetStatus.textContent='自動コピーできません。選択された文を手動でコピーしてください。'}
+});
+setInterval(()=>{if(el('auto').checked&&!document.hidden)void refresh()},POLL_MS);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&el('auto').checked)void refresh()});
+void start();

@@ -1,0 +1,59 @@
+import {test,expect} from '@playwright/test';
+import {readFile} from 'node:fs/promises';
+const raw='https://raw.githubusercontent.com/akito0802/jarvis-development-desk/main/public/tools/chat-bridge/records.json';
+const fixture=async()=>JSON.parse(await readFile(new URL('../../public/tools/chat-bridge/records.json',import.meta.url),'utf8'));
+const respond=(route:any,data:unknown)=>route.fulfill({status:200,headers:{'access-control-allow-origin':'*','content-type':'application/json'},body:JSON.stringify(data)});
+test('chat bridge reads shared version and keeps the handoff local',async({page})=>{
+ const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+ const ledger=await fixture();ledger.revision++;
+ const outbound:string[]=[];page.on('request',r=>{if(r.method()!=='GET')outbound.push(r.method()+' '+r.url())});
+ await page.route(raw,route=>respond(route,ledger));
+ await page.goto('/tools/chat-bridge/index.html');
+ await expect(page.getByRole('heading',{name:'チャット連携'})).toBeVisible();
+ await expect(page.locator('#status')).toHaveText('GitHub共有記録を取得しました');
+ await expect(page.locator('#sourceLine')).toContainText('記録版 '+ledger.revision);
+ await page.getByLabel('作品',{exact:true}).selectOption('our-blue-days');
+ await expect(page.locator('#records')).toContainText('キャラクター021');
+ await page.getByLabel('今回の開発指示（2500文字以内）').fill('既存機能の検証を続ける');
+ await page.getByRole('button',{name:'引継ぎ文を生成'}).click();
+ const data=JSON.parse(await page.locator('#packet').inputValue());
+ expect(data.project.id).toBe('our-blue-days');expect(data.sharedRevision).toBe(ledger.revision);
+ expect(data.evidence.every((r:any)=>r.projectId==='our-blue-days')).toBe(true);
+ expect(data.request).toBe('既存機能の検証を続ける');expect(outbound).toEqual([]);
+ await page.getByLabel('作品',{exact:true}).selectOption('mythos-atlas');
+ await expect(page.locator('#packet')).toHaveValue('');await expect(page.locator('#copy')).toBeDisabled();
+ expect(errors).toEqual([]);
+});
+test('chat bridge retains validated records during corruption or failed refresh',async({page})=>{
+ const ledger=await fixture();ledger.revision++;
+ let mode='ok';await page.route(raw,route=>mode==='ok'?respond(route,ledger):mode==='corrupt'?respond(route,{...ledger,records:[{source:'javascript:alert(1)'}]}):route.abort());
+ await page.goto('/tools/chat-bridge/index.html');
+ await expect(page.locator('#status')).toHaveText('GitHub共有記録を取得しました');
+ mode='corrupt';await page.getByRole('button',{name:'最新共有記録を取得'}).click();
+ await expect(page.locator('#status')).toContainText('最新取得に失敗');
+ await expect(page.locator('#sourceLine')).toContainText('記録版 '+ledger.revision);
+ mode='offline';await page.reload();
+ await expect(page.locator('#status')).toContainText('最新取得に失敗');
+ await expect(page.locator('#sourceLine')).toContainText('記録版 '+(ledger.revision-1));
+ await expect(page.getByLabel('作品',{exact:true})).toBeEnabled();
+});
+test('external integration room exposes the bridge without breaking navigation',async({page})=>{
+ await page.goto('/');
+ await expect(page.getByRole('button',{name:'＋ 新規プロジェクト',exact:true})).toBeEnabled();
+ await page.locator('aside').getByRole('button',{name:/外部連携/}).click();
+ await expect(page.getByRole('link',{name:'チャット連携を開く',exact:true})).toHaveAttribute('href','./tools/chat-bridge/index.html');
+});
+
+test('shared ledger validates identity, public evidence and revision conflicts',async()=>{
+ const {validateLedger,compareRevision,createHandoff}=await import('../../public/tools/chat-bridge/bridge.mjs');
+ const data=await fixture();expect(validateLedger(data).projects).toHaveLength(5);
+ const make=(f:(x:any)=>void)=>{const c=structuredClone(data);f(c);return c};
+ for(const mutation of [(x:any)=>x.projects.pop(),(x:any)=>x.projects[1]=x.projects[0],(x:any)=>x.records[0].source='javascript:alert(1)',(x:any)=>x.records[0].source=x.records[1].source,(x:any)=>x.records.push(x.records[0]),(x:any)=>x.updatedAt='2026-02-31T00:00:00Z',(x:any)=>x.rawChat='private']){
+  expect(()=>validateLedger(make(mutation))).toThrow();
+ }
+ expect(()=>compareRevision(make(x=>x.revision++),data)).toThrow();
+ expect(()=>compareRevision(data,make(x=>x.records[0].summary='changed'))).toThrow();
+ expect(compareRevision(data,make(x=>x.revision++)).revision).toBe(data.revision+1);
+ expect(()=>createHandoff(data,'our-blue-days','x'.repeat(2501))).toThrow();
+ const before=JSON.stringify(data);expect(createHandoff(data,'our-blue-days','確認').evidence.every((r:any)=>r.projectId==='our-blue-days')).toBe(true);expect(JSON.stringify(data)).toBe(before);
+});
