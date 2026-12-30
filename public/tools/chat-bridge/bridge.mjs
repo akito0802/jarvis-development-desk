@@ -8,7 +8,7 @@ export const PROJECTS=Object.freeze({
  'band-history-archive':'Band History Archive'
 });
 export const POLL_MS=5*60*1000;
-const keys=(value,want)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).sort().join('|')===want.slice().sort().join('|');
+const keys=(value,want)=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===want.length&&want.every(k=>Object.hasOwn(value,k));
 const iso=s=>typeof s==='string'&&/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().replace('.000Z','Z')===s;
 const sha=s=>typeof s==='string'&&/^[a-f0-9]{40}$/.test(s);
 const validProject=id=>typeof id==='string'&&Object.hasOwn(PROJECTS,id);
@@ -46,9 +46,13 @@ export function compareRevision(current,candidate){
  if(incoming.revision===prior.revision&&stable(incoming)!==stable(prior))throw new Error('同じ版番号の内容が競合しています');
  return incoming;
 }
+export function projectRecords(ledger,id){
+ const data=validateLedger(ledger);if(!validProject(id))throw new Error('作品が不正です');
+ return data.records.filter(r=>r.projectId===id).sort((a,b)=>a.observedAt.localeCompare(b.observedAt)||a.id.localeCompare(b.id));
+}
 export function createHandoff(ledger,id,request){
  const data=validateLedger(ledger);
  if(!validProject(id)||typeof request!=='string'||!request.trim()||request.length>2500)throw new Error('作品と2500文字以内の依頼を入力してください');
  const project=data.projects.find(p=>p.id===id);
- return {format:'jdd-chat-handoff',version:1,sharedRevision:data.revision,sharedUpdatedAt:data.updatedAt,project:{...project,name:PROJECTS[id],repository:REPO_ROOT+id},evidence:data.records.filter(r=>r.projectId===id).slice(-20),request:request.trim(),note:'観測された公開記録です。最新main、CI、公開画面、正式受入はチャット側で再確認してください。共有台帳の更新は公開可能な事実だけをレビュー付きPRで行います。'};
+ return {format:'jdd-chat-handoff',version:1,sharedRevision:data.revision,sharedUpdatedAt:data.updatedAt,project:{...project,name:PROJECTS[id],repository:REPO_ROOT+id},evidence:projectRecords(data,id).slice(-20),request:request.trim(),note:'観測された公開記録です。最新main、CI、公開画面、正式受入はチャット側で再確認してください。共有台帳の更新は公開可能な事実だけをレビュー付きPRで行います。'};
 }

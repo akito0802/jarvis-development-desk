@@ -57,3 +57,16 @@ test('shared ledger validates identity, public evidence and revision conflicts',
  expect(()=>createHandoff(data,'our-blue-days','x'.repeat(2501))).toThrow();
  const before=JSON.stringify(data);expect(createHandoff(data,'our-blue-days','確認').evidence.every((r:any)=>r.projectId==='our-blue-days')).toBe(true);expect(JSON.stringify(data)).toBe(before);
 });
+
+
+test('bridge distinguishes bundled data and failed retrieval and invalidates generated handoff',async({page})=>{
+ const ledger=await fixture();ledger.revision++;let mode='ok';await page.route(raw,route=>mode==='ok'?respond(route,ledger):mode==='conflict'?respond(route,{...ledger,records:ledger.records.map((r:any,i:number)=>i===0?{...r,summary:'conflicting same revision'}:r)}):route.abort());
+ await page.goto('/tools/chat-bridge/index.html');await expect(page.locator('#status')).toHaveText('GitHub共有記録を取得しました');await expect(page.locator('#fetchTimes')).not.toContainText('この画面では未取得');
+ await page.locator('#request').fill('確認を続ける');await page.locator('#generate').click();await expect(page.locator('#copy')).toBeEnabled();mode='conflict';await page.locator('#refresh').click();await expect(page.locator('#status')).toContainText('最新取得に失敗');await expect(page.locator('#copy')).toBeDisabled();await expect(page.locator('#packet')).toHaveValue('');await expect(page.locator('#request')).toHaveValue('確認を続ける');await expect(page.locator('#sourceLine')).toContainText('最終成功記録');
+ mode='ok';await page.locator('#refresh').click();await expect(page.locator('#status')).toHaveText('GitHub共有記録を取得しました');await page.locator('#generate').click();await expect(page.locator('#copy')).toBeEnabled();
+ mode='offline';await page.reload();await expect(page.locator('#status')).toContainText('最新取得に失敗');await expect(page.locator('#sourceLine')).toContainText('配信同梱記録');await expect(page.locator('#fetchTimes')).toContainText('この画面では未取得');
+});
+test('bridge handoff selects latest twenty observed records regardless of input ordering',async()=>{
+ const {createHandoff,projectRecords,validateLedger}=await import('../../public/tools/chat-bridge/bridge.mjs');const ledger=await fixture(),first=ledger.records[0];ledger.updatedAt='2027-02-01T00:00:00Z';ledger.records=Array.from({length:25},(_,i)=>({...first,id:'ordered-'+String(i).padStart(2,'0'),observedAt:'2027-01-'+String(i+1).padStart(2,'0')+'T00:00:00Z'})).reverse();const before=JSON.stringify(ledger);
+ expect(projectRecords(ledger,first.projectId)[0].id).toBe('ordered-00');const packet=createHandoff(ledger,first.projectId,'検証');expect(packet.evidence).toHaveLength(20);expect(packet.evidence[0].id).toBe('ordered-05');expect(packet.evidence[19].id).toBe('ordered-24');expect(JSON.stringify(ledger)).toBe(before);expect(()=>validateLedger({...ledger,unexpected:true})).toThrow();
+});
