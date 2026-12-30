@@ -1,0 +1,20 @@
+name: JARVIS technology registry
+on:
+  pull_request:
+    paths: ['tools/technology-registry/**', '.github/workflows/jarvis-technology-registry.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  registry:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node --test tools/technology-registry/registry.test.mjs
+      - run: node --input-type=module --check < tools/technology-registry/main.js
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npx playwright install --with-deps webkit
+      - run: npx playwright test --config tools/technology-registry/playwright.config.mjs
