@@ -586,3 +586,49 @@ test('quality queue filters latest state, required unmet, defect severity and no
  const x=evidenceFixture();let d=addCase(x.d,x.rid,'ＡＢＣ case','Expected',true,x.taskId);d=addCase(d,x.rid,'Optional','Other',false,'');const c=d.releases![0].cases[0];d=addRun(d,x.rid,c.id,'fail','Failure','');d=addBug(d,x.rid,'Critical issue','critical',c.id,'Report',['Q018-064']);d=addBug(d,x.rid,'Minor issue','minor','','Minor report');
  const r=d.releases![0],before=JSON.stringify(r);assert.equal(qualityQueue(r,'abc','fail','','').cases.length,1);assert.equal(qualityQueue(r,'','required','','').cases.length,1);assert.equal(qualityQueue(r,'','untested','','').cases[0].title,'Optional');assert.equal(qualityQueue(r,'Q018-064','','unresolved','critical').bugs.length,1);assert.equal(qualityQueue(r,'','','unresolved','minor').bugs[0].title,'Minor issue');assert.equal(JSON.stringify(r),before);
 });
+
+import {workReportScope,overrunReasonGroups} from '../src/workReport.ts';
+test('work report switches date basis without guessing unrecorded dates',()=>{
+ const m={id:'a',projectId:'p',title:'Work',status:'done' as const,due:'2027-01-05',specIds:[],work:{actualStart:'2027-01-01',actualEnd:'2027-01-06'}},rows=[m,{...m,id:'b',work:undefined},{...m,id:'c',deleted:true}];
+ const before=JSON.stringify(rows);assert.equal(workReportScope(rows,'milestone-due','2027-01-05','2027-01-05').rows.length,2);
+ assert.deepEqual(workReportScope(rows,'actual-end','2027-01-06','2027-01-06'),{rows:[m],missing:1});assert.equal(workReportScope(rows,'actual-start','2027-01-01','2027-01-01').rows.length,1);
+ assert.equal(workReportScope(rows,'actual-end','2027-02-01','2027-01-01').rows.length,0);assert.equal(JSON.stringify(rows),before);
+});
+test('overrun report normalizes only text formatting and preserves originals',()=>{
+ const m={id:'a',projectId:'p',title:'Work',status:'done' as const,due:'2027-01-05',specIds:[],work:{plannedHours:5,actualHours:7,overrunReason:'ＡＢＣ  QA'}},rows=[m,{...m,id:'b',work:{...m.work,actualHours:8,overrunReason:'abc qa'}},{...m,id:'c',work:{...m.work,overrunReason:''}},{...m,id:'d',work:{...m.work,overrunReason:'未記録'}},{...m,id:'e',deleted:true},{...m,id:'f',work:{...m.work,actualHours:4}}];
+ const before=JSON.stringify(rows);assert.equal(overrunReasonGroups(rows,'exact').length,4);const result=overrunReasonGroups(rows,'normalized');assert.equal(result.length,3);assert.equal(result[0].reason,'abc qa');assert.equal(result[0].hours,5);assert.equal(result[0].count,2);assert.equal(result[0].variants.length,2);assert.equal(result.filter(x=>x.reason==='未記録').length,2);assert.equal(JSON.stringify(rows),before);
+});
+
+import {ciObservations} from '../src/ciObservations.ts';
+test('CI observation history isolates repositories, preserves transitions and does not mutate source',()=>{
+ const base=validateSnapshot({repo:'example/repo',at:'2027-01-01T00:00:00Z',commits:[],branches:[],pulls:[],runs:[{id:1,name:'CI',status:'completed',conclusion:'failure',sha:'a'.repeat(40)}],pages:'',errors:[]});
+ const next={...base,at:'2027-01-02T00:00:00Z',runs:[{...base.runs[0],conclusion:'success'}]},other={...base,repo:'example/other',runs:[{...base.runs[0],status:'in_progress',conclusion:'未確定'}]};
+ const rows=[base,next,other,base],before=JSON.stringify(rows),groups=ciObservations(rows);
+ assert.equal(groups.length,2);const r=groups.find(x=>x.repo===base.repo)!;assert.equal(r.category,'success');assert.deepEqual(r.observations.map(o=>o.conclusion),['success','failure']);assert.equal(groups.find(x=>x.repo===other.repo)!.category,'pending');assert.equal(JSON.stringify(rows),before);
+ const conflict=ciObservations([next,{...next,runs:[{...next.runs[0],conclusion:'cancelled'}]}])[0];assert.equal(conflict.conflict,true);assert.equal(conflict.category,'other');assert.equal(ciObservations([{...base,runs:[{...base.runs[0],conclusion:'cancelled'}]}])[0].category,'other');
+});
+
+import {removeSnapshotObservation} from '../src/githubSnapshot.ts';
+test('remove one selected snapshot preserves other records and rejects stale selection',()=>{
+ const a=validateSnapshot({repo:'example/repo',at:'2027-01-01T00:00:00Z',commits:[],branches:[],pulls:[],runs:[],pages:'',errors:[]}),b={...a,at:'2027-01-02T00:00:00Z'};
+ let raw=JSON.stringify([a,b]);const storage={getItem:()=>raw,setItem:(_k:string,v:string)=>{raw=v}};
+ assert.throws(()=>removeSnapshotObservation(storage,{...a,errors:['changed']}));assert.deepEqual(JSON.parse(raw),[a,b]);
+ assert.deepEqual(removeSnapshotObservation(storage,a),[b]);assert.deepEqual(JSON.parse(raw),[b]);
+ assert.throws(()=>removeSnapshotObservation(storage,a));assert.deepEqual(JSON.parse(raw),[b]);
+ raw='{broken';assert.throws(()=>removeSnapshotObservation(storage,b));assert.equal(raw,'{broken');
+});
+
+import {latestProjectActivity} from '../src/projectActivity.ts';
+test('optional recorded activity stale basis preserves project isolation and original mode',()=>{
+ const x=evidenceFixture();let d=addCase(x.d,x.rid,'Activity test','Expected',true,x.taskId);d=addRun(d,x.rid,d.releases![0].cases[0].id,'pass','fixture','');
+ const stamp='2027-03-01T12:00:00Z',old='2020-01-01T00:00:00Z';d={...d,projects:[{...d.projects[0],updatedAt:old},{...d.projects[0],id:'other',name:'Other',updatedAt:old}],releases:d.releases!.map(r=>({...r,cases:r.cases.map(c=>({...c,runs:c.runs.map(run=>({...run,at:stamp}))}))}))};
+ const before=JSON.stringify(d),latest=latestProjectActivity(d);assert.equal(latest.get('test')?.at,stamp);assert.equal(latest.get('test')?.kind,'試験');assert.equal(latest.get('other')?.at,old);assert.equal(portfolioRows(d,'2027-03-05',30).find(r=>r.id==='test')?.stale,true);assert.equal(portfolioRows(d,'2027-03-05',30,'recorded').find(r=>r.id==='test')?.stale,false);assert.equal(portfolioRows(d,'2027-03-05',30,'recorded').find(r=>r.id==='other')?.stale,true);assert.match(portfolioReport(d,'test','2027-03-05',30,'recorded'),/最終観測 2027-03-01T12:00:00Z/);assert.equal(JSON.stringify(d),before);
+});
+
+import {prObservations} from '../src/prObservations.ts';
+test('PR observations preserve state and title changes without claiming merge',()=>{
+ const a=validateSnapshot({repo:'example/repo',at:'2027-01-01T00:00:00Z',commits:[],branches:[],pulls:[{number:1,title:'Old title',state:'open',sha:'a'.repeat(40)}],runs:[],pages:'',errors:[]});
+ const b={...a,at:'2027-01-02T00:00:00Z',pulls:[{...a.pulls[0],title:'New title',state:'closed',sha:'b'.repeat(40)}]},other={...a,repo:'example/other'},rows=[a,b,other,a],before=JSON.stringify(rows),groups=prObservations(rows);
+ assert.equal(groups.length,2);const g=groups.find(r=>r.repo===a.repo)!;assert.equal(g.category,'closed');assert.equal(g.observations.length,2);assert.deepEqual(g.observations.map(o=>o.state),['closed','open']);assert.equal(g.observations[1].title,'Old title');assert.equal(groups.find(r=>r.repo===other.repo)?.category,'open');assert.equal(JSON.stringify(rows),before);
+ const conflict=prObservations([b,{...b,pulls:[{...b.pulls[0],state:'open'}]}])[0];assert.equal(conflict.conflict,true);assert.equal(conflict.category,'other');
+});
