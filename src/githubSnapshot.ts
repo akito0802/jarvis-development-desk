@@ -34,3 +34,13 @@ export function restoreSnapshotHistory(storage:Pick<Storage,'getItem'|'setItem'>
  if(storage.getItem(SNAPSHOT_HISTORY_KEY)!==old)throw Error('別の操作で取得履歴が変更されました。再検査してください。');
  storage.setItem(SNAPSHOT_HISTORY_KEY,JSON.stringify(merged));return merged.length
 }
+
+/** Delete one explicitly selected observation; reject stale or conflicting records. */
+export function removeSnapshotObservation(storage:Pick<Storage,'getItem'|'setItem'>,selected:RepoSnapshot){
+ const target=validateSnapshot(selected),raw=storage.getItem(SNAPSHOT_HISTORY_KEY),rows=readSnapshotHistory(raw);
+ const matches=rows.filter(s=>s.repo===target.repo&&s.at===target.at);
+ if(matches.length!==1||JSON.stringify(matches[0])!==JSON.stringify(target))throw Error('取得記録が変更されています。再確認してください。');
+ const next=rows.filter(s=>s!==matches[0]);
+ if(storage.getItem(SNAPSHOT_HISTORY_KEY)!==raw)throw Error('別の操作で取得履歴が変更されました。再確認してください。');
+ storage.setItem(SNAPSHOT_HISTORY_KEY,JSON.stringify(next));return next;
+}
