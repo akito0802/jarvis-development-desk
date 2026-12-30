@@ -586,3 +586,15 @@ test('quality queue filters latest state, required unmet, defect severity and no
  const x=evidenceFixture();let d=addCase(x.d,x.rid,'ＡＢＣ case','Expected',true,x.taskId);d=addCase(d,x.rid,'Optional','Other',false,'');const c=d.releases![0].cases[0];d=addRun(d,x.rid,c.id,'fail','Failure','');d=addBug(d,x.rid,'Critical issue','critical',c.id,'Report',['Q018-064']);d=addBug(d,x.rid,'Minor issue','minor','','Minor report');
  const r=d.releases![0],before=JSON.stringify(r);assert.equal(qualityQueue(r,'abc','fail','','').cases.length,1);assert.equal(qualityQueue(r,'','required','','').cases.length,1);assert.equal(qualityQueue(r,'','untested','','').cases[0].title,'Optional');assert.equal(qualityQueue(r,'Q018-064','','unresolved','critical').bugs.length,1);assert.equal(qualityQueue(r,'','','unresolved','minor').bugs[0].title,'Minor issue');assert.equal(JSON.stringify(r),before);
 });
+
+import {workReportScope,overrunReasonGroups} from '../src/workReport.ts';
+test('work report switches date basis without guessing unrecorded dates',()=>{
+ const m={id:'a',projectId:'p',title:'Work',status:'done' as const,due:'2027-01-05',specIds:[],work:{actualStart:'2027-01-01',actualEnd:'2027-01-06'}},rows=[m,{...m,id:'b',work:undefined},{...m,id:'c',deleted:true}];
+ const before=JSON.stringify(rows);assert.equal(workReportScope(rows,'milestone-due','2027-01-05','2027-01-05').rows.length,2);
+ assert.deepEqual(workReportScope(rows,'actual-end','2027-01-06','2027-01-06'),{rows:[m],missing:1});assert.equal(workReportScope(rows,'actual-start','2027-01-01','2027-01-01').rows.length,1);
+ assert.equal(workReportScope(rows,'actual-end','2027-02-01','2027-01-01').rows.length,0);assert.equal(JSON.stringify(rows),before);
+});
+test('overrun report normalizes only text formatting and preserves originals',()=>{
+ const m={id:'a',projectId:'p',title:'Work',status:'done' as const,due:'2027-01-05',specIds:[],work:{plannedHours:5,actualHours:7,overrunReason:'ＡＢＣ  QA'}},rows=[m,{...m,id:'b',work:{...m.work,actualHours:8,overrunReason:'abc qa'}},{...m,id:'c',work:{...m.work,overrunReason:''}},{...m,id:'d',work:{...m.work,overrunReason:'未記録'}},{...m,id:'e',deleted:true},{...m,id:'f',work:{...m.work,actualHours:4}}];
+ const before=JSON.stringify(rows);assert.equal(overrunReasonGroups(rows,'exact').length,4);const result=overrunReasonGroups(rows,'normalized');assert.equal(result.length,3);assert.equal(result[0].reason,'abc qa');assert.equal(result[0].hours,5);assert.equal(result[0].count,2);assert.equal(result[0].variants.length,2);assert.equal(result.filter(x=>x.reason==='未記録').length,2);assert.equal(JSON.stringify(rows),before);
+});
