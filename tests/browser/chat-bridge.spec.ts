@@ -43,3 +43,17 @@ test('external integration room exposes the bridge without breaking navigation',
  await page.locator('aside').getByRole('button',{name:/外部連携/}).click();
  await expect(page.getByRole('link',{name:'チャット連携を開く',exact:true})).toHaveAttribute('href','./tools/chat-bridge/index.html');
 });
+
+test('shared ledger validates identity, public evidence and revision conflicts',async()=>{
+ const {validateLedger,compareRevision,createHandoff}=await import('../../public/tools/chat-bridge/bridge.mjs');
+ const data=await fixture();expect(validateLedger(data).projects).toHaveLength(5);
+ const make=(f:(x:any)=>void)=>{const c=structuredClone(data);f(c);return c};
+ for(const mutation of [(x:any)=>x.projects.pop(),(x:any)=>x.projects[1]=x.projects[0],(x:any)=>x.records[0].source='javascript:alert(1)',(x:any)=>x.records[0].source=x.records[1].source,(x:any)=>x.records.push(x.records[0]),(x:any)=>x.updatedAt='2026-02-31T00:00:00Z',(x:any)=>x.rawChat='private']){
+  expect(()=>validateLedger(make(mutation))).toThrow();
+ }
+ expect(()=>compareRevision(make(x=>x.revision++),data)).toThrow();
+ expect(()=>compareRevision(data,make(x=>x.records[0].summary='changed'))).toThrow();
+ expect(compareRevision(data,make(x=>x.revision++)).revision).toBe(data.revision+1);
+ expect(()=>createHandoff(data,'our-blue-days','x'.repeat(2501))).toThrow();
+ const before=JSON.stringify(data);expect(createHandoff(data,'our-blue-days','確認').evidence.every((r:any)=>r.projectId==='our-blue-days')).toBe(true);expect(JSON.stringify(data)).toBe(before);
+});
