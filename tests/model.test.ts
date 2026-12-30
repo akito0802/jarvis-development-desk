@@ -586,3 +586,12 @@ test('quality queue filters latest state, required unmet, defect severity and no
  const x=evidenceFixture();let d=addCase(x.d,x.rid,'ＡＢＣ case','Expected',true,x.taskId);d=addCase(d,x.rid,'Optional','Other',false,'');const c=d.releases![0].cases[0];d=addRun(d,x.rid,c.id,'fail','Failure','');d=addBug(d,x.rid,'Critical issue','critical',c.id,'Report',['Q018-064']);d=addBug(d,x.rid,'Minor issue','minor','','Minor report');
  const r=d.releases![0],before=JSON.stringify(r);assert.equal(qualityQueue(r,'abc','fail','','').cases.length,1);assert.equal(qualityQueue(r,'','required','','').cases.length,1);assert.equal(qualityQueue(r,'','untested','','').cases[0].title,'Optional');assert.equal(qualityQueue(r,'Q018-064','','unresolved','critical').bugs.length,1);assert.equal(qualityQueue(r,'','','unresolved','minor').bugs[0].title,'Minor issue');assert.equal(JSON.stringify(r),before);
 });
+
+import {ciObservations} from '../src/ciObservations.ts';
+test('CI observation history isolates repositories, preserves transitions and does not mutate source',()=>{
+ const base=validateSnapshot({repo:'example/repo',at:'2027-01-01T00:00:00Z',commits:[],branches:[],pulls:[],runs:[{id:1,name:'CI',status:'completed',conclusion:'failure',sha:'a'.repeat(40)}],pages:'',errors:[]});
+ const next={...base,at:'2027-01-02T00:00:00Z',runs:[{...base.runs[0],conclusion:'success'}]},other={...base,repo:'example/other',runs:[{...base.runs[0],status:'in_progress',conclusion:'未確定'}]};
+ const rows=[base,next,other,base],before=JSON.stringify(rows),groups=ciObservations(rows);
+ assert.equal(groups.length,2);const r=groups.find(x=>x.repo===base.repo)!;assert.equal(r.category,'success');assert.deepEqual(r.observations.map(o=>o.conclusion),['success','failure']);assert.equal(groups.find(x=>x.repo===other.repo)!.category,'pending');assert.equal(JSON.stringify(rows),before);
+ const conflict=ciObservations([next,{...next,runs:[{...next.runs[0],conclusion:'cancelled'}]}])[0];assert.equal(conflict.conflict,true);assert.equal(conflict.category,'other');assert.equal(ciObservations([{...base,runs:[{...base.runs[0],conclusion:'cancelled'}]}])[0].category,'other');
+});
