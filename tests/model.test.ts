@@ -640,3 +640,10 @@ test('snapshot stops further requests on explicit rate limit and preserves succe
  const result=await fetchSnapshot('https://github.com/example/repo',fake as typeof fetch);assert.equal(calls.length,3);assert.equal(result.commits.length,1);assert.equal(result.branches.length,0);assert.equal(result.runs.length,0);assert.match(result.errors.join(' '),/429/);assert.match(result.errors.join(' '),/60秒後/);assert.equal(result.errors.filter(x=>x.includes('追加通信なし')).length,3);assert.deepEqual(readSnapshotHistory(JSON.stringify([result])),[result]);
  let limited=0;const rootLimit=async()=>{limited++;return new Response('',{status:403,headers:{'x-ratelimit-remaining':'0'}})};await assert.rejects(()=>fetchSnapshot('https://github.com/example/repo',rootLimit as typeof fetch),/API制限/);assert.equal(limited,1);
 });
+
+
+test('snapshot honors exhausted quota after a successful response',async()=>{
+ const h='a'.repeat(40),calls:string[]=[];
+ const fake=async(input:RequestInfo|URL)=>{const u=String(input);calls.push(u);if(u.endsWith('/commits?per_page=10'))return new Response(JSON.stringify([{sha:h,commit:{message:'last permitted result',committer:{date:'2027-01-01T00:00:00Z'}}}]),{status:200,headers:{'x-ratelimit-remaining':'0'}});return new Response(JSON.stringify({full_name:'example/repo',private:false}),{status:200});};
+ const result=await fetchSnapshot('https://github.com/example/repo',fake as typeof fetch);assert.equal(calls.length,2);assert.equal(result.commits.length,1);assert.equal(result.errors.filter(x=>x.includes('追加通信なし')).length,4);assert.equal(result.pulls.length,0);
+});
