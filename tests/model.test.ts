@@ -624,3 +624,11 @@ test('optional recorded activity stale basis preserves project isolation and ori
  const stamp='2027-03-01T12:00:00Z',old='2020-01-01T00:00:00Z';d={...d,projects:[{...d.projects[0],updatedAt:old},{...d.projects[0],id:'other',name:'Other',updatedAt:old}],releases:d.releases!.map(r=>({...r,cases:r.cases.map(c=>({...c,runs:c.runs.map(run=>({...run,at:stamp}))}))}))};
  const before=JSON.stringify(d),latest=latestProjectActivity(d);assert.equal(latest.get('test')?.at,stamp);assert.equal(latest.get('test')?.kind,'試験');assert.equal(latest.get('other')?.at,old);assert.equal(portfolioRows(d,'2027-03-05',30).find(r=>r.id==='test')?.stale,true);assert.equal(portfolioRows(d,'2027-03-05',30,'recorded').find(r=>r.id==='test')?.stale,false);assert.equal(portfolioRows(d,'2027-03-05',30,'recorded').find(r=>r.id==='other')?.stale,true);assert.match(portfolioReport(d,'test','2027-03-05',30,'recorded'),/最終観測 2027-03-01T12:00:00Z/);assert.equal(JSON.stringify(d),before);
 });
+
+import {prObservations} from '../src/prObservations.ts';
+test('PR observations preserve state and title changes without claiming merge',()=>{
+ const a=validateSnapshot({repo:'example/repo',at:'2027-01-01T00:00:00Z',commits:[],branches:[],pulls:[{number:1,title:'Old title',state:'open',sha:'a'.repeat(40)}],runs:[],pages:'',errors:[]});
+ const b={...a,at:'2027-01-02T00:00:00Z',pulls:[{...a.pulls[0],title:'New title',state:'closed',sha:'b'.repeat(40)}]},other={...a,repo:'example/other'},rows=[a,b,other,a],before=JSON.stringify(rows),groups=prObservations(rows);
+ assert.equal(groups.length,2);const g=groups.find(r=>r.repo===a.repo)!;assert.equal(g.category,'closed');assert.equal(g.observations.length,2);assert.deepEqual(g.observations.map(o=>o.state),['closed','open']);assert.equal(g.observations[1].title,'Old title');assert.equal(groups.find(r=>r.repo===other.repo)?.category,'open');assert.equal(JSON.stringify(rows),before);
+ const conflict=prObservations([b,{...b,pulls:[{...b.pulls[0],state:'open'}]}])[0];assert.equal(conflict.conflict,true);assert.equal(conflict.category,'other');
+});
