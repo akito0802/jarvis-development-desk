@@ -1,0 +1,80 @@
+{
+  "format": "jdd-chat-bridge",
+  "version": 1,
+  "revision": 1,
+  "updatedAt": "2026-12-30T16:34:00Z",
+  "projects": [
+    {
+      "id": "jarvis-development-desk",
+      "headSha": "faabafa89a6101d4c30f921e82862170677da465",
+      "observedAt": "2026-12-30T16:34:00Z"
+    },
+    {
+      "id": "yokosuka-walk",
+      "headSha": "3363e320dd720b3ca66de26e09db89e5e3c5a14f",
+      "observedAt": "2026-12-30T16:34:00Z"
+    },
+    {
+      "id": "our-blue-days",
+      "headSha": "b13c92eb90989ded4159f87f0a40224b9113c4cb",
+      "observedAt": "2026-12-30T16:34:00Z"
+    },
+    {
+      "id": "mythos-atlas",
+      "headSha": "8f5ebd8da1c2027d264a7e2df99b0dc3a2c3d884",
+      "observedAt": "2026-12-30T16:34:00Z"
+    },
+    {
+      "id": "band-history-archive",
+      "headSha": "bf80f019cb35d1664e8accf10b9a96f00f4d12d9",
+      "observedAt": "2026-12-30T16:34:00Z"
+    }
+  ],
+  "records": [
+    {
+      "id": "obs-jarvis-development-desk-20261230",
+      "projectId": "jarvis-development-desk",
+      "kind": "change",
+      "state": "code-observed",
+      "summary": "5作品の本編・検証ラボ・GitHubリンク",
+      "source": "https://github.com/akito0802/jarvis-development-desk/commit/faabafa89a6101d4c30f921e82862170677da465",
+      "observedAt": "2026-12-30T16:34:00Z"
+    },
+    {
+      "id": "obs-yokosuka-walk-20261230",
+      "projectId": "yokosuka-walk",
+      "kind": "change",
+      "state": "code-observed",
+      "summary": "3D検証の描画コンテキスト分離・不完全測定の出力防止",
+      "source": "https://github.com/akito0802/yokosuka-walk/commit/3363e320dd720b3ca66de26e09db89e5e3c5a14f",
+      "observedAt": "2026-12-30T16:34:00Z"
+    },
+    {
+      "id": "obs-our-blue-days-20261230",
+      "projectId": "our-blue-days",
+      "kind": "change",
+      "state": "code-observed",
+      "summary": "v0.45.30 キャラクター021の衣装・表情・仕草・週間予定追加",
+      "source": "https://github.com/akito0802/our-blue-days/commit/b13c92eb90989ded4159f87f0a40224b9113c4cb",
+      "observedAt": "2026-12-30T16:34:00Z"
+    },
+    {
+      "id": "obs-mythos-atlas-20261230",
+      "projectId": "mythos-atlas",
+      "kind": "change",
+      "state": "code-observed",
+      "summary": "既存神話研究記録の出典索引検索",
+      "source": "https://github.com/akito0802/mythos-atlas/commit/8f5ebd8da1c2027d264a7e2df99b0dc3a2c3d884",
+      "observedAt": "2026-12-30T16:34:00Z"
+    },
+    {
+      "id": "obs-band-history-archive-20261230",
+      "projectId": "band-history-archive",
+      "kind": "change",
+      "state": "code-observed",
+      "summary": "絞込済み監査結果のCSV出力",
+      "source": "https://github.com/akito0802/band-history-archive/commit/bf80f019cb35d1664e8accf10b9a96f00f4d12d9",
+      "observedAt": "2026-12-30T16:34:00Z"
+    }
+  ]
+}
