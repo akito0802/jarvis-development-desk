@@ -70,3 +70,19 @@ test('bridge handoff selects latest twenty observed records regardless of input 
  const {createHandoff,projectRecords,validateLedger}=await import('../../public/tools/chat-bridge/bridge.mjs');const ledger=await fixture(),first=ledger.records[0];ledger.updatedAt='2027-02-01T00:00:00Z';ledger.records=Array.from({length:25},(_,i)=>({...first,id:'ordered-'+String(i).padStart(2,'0'),observedAt:'2027-01-'+String(i+1).padStart(2,'0')+'T00:00:00Z'})).reverse();const before=JSON.stringify(ledger);
  expect(projectRecords(ledger,first.projectId)[0].id).toBe('ordered-00');const packet=createHandoff(ledger,first.projectId,'検証');expect(packet.evidence).toHaveLength(20);expect(packet.evidence[0].id).toBe('ordered-05');expect(packet.evidence[19].id).toBe('ordered-24');expect(JSON.stringify(ledger)).toBe(before);expect(()=>validateLedger({...ledger,unexpected:true})).toThrow();
 });
+
+
+test('handoff includes retrieval provenance and cannot be generated during refresh',async({page})=>{
+ const ledger=await fixture();let mode='ok',release:()=>void=()=>{};let pending:Promise<void>=Promise.resolve();
+ await page.route(raw,async route=>{if(mode==='hold')await pending;if(mode==='offline')return route.abort();return respond(route,ledger)});
+ await page.goto('/tools/chat-bridge/index.html');await expect(page.locator('#status')).toHaveText('GitHub共有記録を取得しました');await page.locator('#request').fill('検証');await page.locator('#generate').click();let packet=JSON.parse(await page.locator('#packet').inputValue());expect(packet.retrieval.source).toBe('github');expect(packet.retrieval.succeededAt).toBeTruthy();
+ mode='hold';pending=new Promise<void>(resolve=>{release=resolve});await page.locator('#refresh').click();await expect(page.locator('#generate')).toBeDisabled();await expect(page.locator('#copy')).toBeDisabled();mode='offline';release();await expect(page.locator('#status')).toContainText('最新取得に失敗');await page.locator('#generate').click();packet=JSON.parse(await page.locator('#packet').inputValue());expect(packet.retrieval.source).toBe('cached');expect(packet.retrieval.succeededAt).toBeTruthy();
+ await page.reload();await expect(page.locator('#status')).toContainText('最新取得に失敗');await page.locator('#request').fill('検証');await page.locator('#generate').click();packet=JSON.parse(await page.locator('#packet').inputValue());expect(packet.retrieval.source).toBe('bundled');expect(packet.retrieval.succeededAt).toBeNull();
+});
+test('handoff retrieval context is optional and validated',async()=>{
+ const {createHandoff}=await import('../../public/tools/chat-bridge/bridge.mjs');const data=await fixture(),stamp='2027-01-01T00:00:00.000Z';
+ expect(createHandoff(data,'our-blue-days','確認').retrieval).toBeUndefined();
+ expect(createHandoff(data,'our-blue-days','確認',{source:'github',attemptedAt:stamp,succeededAt:stamp}).retrieval.source).toBe('github');
+ expect(()=>createHandoff(data,'our-blue-days','確認',{source:'bundled',attemptedAt:stamp,succeededAt:stamp})).toThrow();
+ expect(()=>createHandoff(data,'our-blue-days','確認',{source:'github',attemptedAt:stamp,succeededAt:null})).toThrow();
+});

@@ -50,9 +50,16 @@ export function projectRecords(ledger,id){
  const data=validateLedger(ledger);if(!validProject(id))throw new Error('作品が不正です');
  return data.records.filter(r=>r.projectId===id).sort((a,b)=>a.observedAt.localeCompare(b.observedAt)||a.id.localeCompare(b.id));
 }
-export function createHandoff(ledger,id,request){
+function retrievalContext(value){
+ if(!keys(value,['source','attemptedAt','succeededAt'])||!['github','cached','bundled'].includes(value.source))throw new Error('取得元情報が不正です');
+ const stamp=v=>v===null||(typeof v==='string'&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v);
+ if(!stamp(value.attemptedAt)||!stamp(value.succeededAt))throw new Error('取得日時が不正です');
+ if(value.source==='bundled'&&value.succeededAt!==null||value.source!=='bundled'&&(!value.attemptedAt||!value.succeededAt))throw new Error('取得元と成功日時が不一致です');
+ return {source:value.source,attemptedAt:value.attemptedAt,succeededAt:value.succeededAt};
+}
+export function createHandoff(ledger,id,request,retrieval){
  const data=validateLedger(ledger);
  if(!validProject(id)||typeof request!=='string'||!request.trim()||request.length>2500)throw new Error('作品と2500文字以内の依頼を入力してください');
  const project=data.projects.find(p=>p.id===id);
- return {format:'jdd-chat-handoff',version:1,sharedRevision:data.revision,sharedUpdatedAt:data.updatedAt,project:{...project,name:PROJECTS[id],repository:REPO_ROOT+id},evidence:projectRecords(data,id).slice(-20),request:request.trim(),note:'観測された公開記録です。最新main、CI、公開画面、正式受入はチャット側で再確認してください。共有台帳の更新は公開可能な事実だけをレビュー付きPRで行います。'};
+ return {format:'jdd-chat-handoff',version:1,sharedRevision:data.revision,sharedUpdatedAt:data.updatedAt,...(retrieval===undefined?{}:{retrieval:retrievalContext(retrieval)}),project:{...project,name:PROJECTS[id],repository:REPO_ROOT+id},evidence:projectRecords(data,id).slice(-20),request:request.trim(),note:'観測された公開記録です。最新main、CI、公開画面、正式受入はチャット側で再確認してください。共有台帳の更新は公開可能な事実だけをレビュー付きPRで行います。'};
 }
