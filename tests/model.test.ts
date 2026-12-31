@@ -647,3 +647,10 @@ test('snapshot honors exhausted quota after a successful response',async()=>{
  const fake=async(input:RequestInfo|URL)=>{const u=String(input);calls.push(u);if(u.endsWith('/commits?per_page=10'))return new Response(JSON.stringify([{sha:h,commit:{message:'last permitted result',committer:{date:'2027-01-01T00:00:00Z'}}}]),{status:200,headers:{'x-ratelimit-remaining':'0'}});return new Response(JSON.stringify({full_name:'example/repo',private:false}),{status:200});};
  const result=await fetchSnapshot('https://github.com/example/repo',fake as typeof fetch);assert.equal(calls.length,2);assert.equal(result.commits.length,1);assert.equal(result.errors.filter(x=>x.includes('追加通信なし')).length,4);assert.equal(result.pulls.length,0);
 });
+
+
+test('formal specification work packets page every risk-filtered candidate without overlap',()=>{
+ const d=blank(),sha='a'.repeat(40),first=specificationWorkPacket(d,sha,'Q018',10,'unverified',1),second=specificationWorkPacket(d,sha,'Q018',10,'unverified',2),last=specificationWorkPacket(d,sha,'Q018',10,'unverified',999);
+ assert.equal(first.remaining,100);assert.equal(first.allRemaining,100);assert.equal(first.totalPages,10);assert.equal(first.items[0].id,'Q018-001');assert.equal(second.items[0].id,'Q018-011');assert.equal(last.page,10);assert.equal(last.items.at(-1)?.id,'Q018-100');assert.equal(new Set(Array.from({length:10},(_,i)=>specificationWorkPacket(d,sha,'Q018',10,'unverified',i+1).items).flat().map(x=>x.id)).size,100);
+ const empty=specificationWorkPacket(d,sha,'Q018',10,'failed',2);assert.equal(empty.remaining,0);assert.equal(empty.allRemaining,100);assert.equal(empty.page,1);assert.equal(empty.items.length,0);assert.throws(()=>specificationWorkPacket(d,sha,'Q018',10,'reportedPass' as never));assert.throws(()=>specificationWorkPacket(d,sha,'Q018',10,'',0));
+});
