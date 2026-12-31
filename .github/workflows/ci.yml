@@ -27,6 +27,7 @@ jobs:
           echo "JDD_AUDIT_EXIT=$result" >> "$GITHUB_ENV"
           exit 0
       - run: npm test
+      - run: node --test tests/public-ledger.test.mjs
       - name: Measure synthetic 20000-project model workloads
         run: node --experimental-strip-types scripts/benchmark.ts
       - run: npm run build
