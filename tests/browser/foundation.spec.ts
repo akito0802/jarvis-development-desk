@@ -686,3 +686,40 @@ test('Q018-033 individual: mobile bottom navigation opens projects and tracks cu
 test('Q018-039 individual: narrow and wide home layouts do not overflow viewport',async({page})=>{
  await open(page);for(const width of [1280,768,390,320]){await page.setViewportSize({width,height:844});await expect(page.locator('main h1')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();}
 });
+
+test('Q018-028 individual: light theme survives reload and can return to dark',async({page})=>{
+ await open(page);const theme=page.locator('header').getByRole('button',{name:'テーマ切替',exact:true});await theme.click();await expect(page.locator('.app')).toHaveClass('app light');await page.reload();await open(page);await expect(page.locator('.app')).toHaveClass('app light');await theme.click();await expect(theme).toHaveAttribute('aria-pressed','false');
+});
+test('Q018-034 individual: desktop room transition updates active room and focus',async({page})=>{
+ await page.setViewportSize({width:1280,height:844});await open(page);const nav=page.locator('aside');for(const name of ['公式仕様','初期計画精査','開発司令室']){const target=nav.getByRole('button',{name,exact:true});await target.click();await expect(target).toHaveAttribute('aria-current','page');await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);await expect(page.locator('main')).toBeFocused();await expect(page.locator('main h1')).toBeVisible();}
+});
+test('Q018-035 individual: shared panel and button styles apply to project form',async({page})=>{
+ await open(page);await page.getByRole('button',{name:'＋ 新規プロジェクト',exact:true}).click();const form=page.locator('form.panel.form'),save=form.getByRole('button',{name:'保存する',exact:true});await expect(form).toBeVisible();await expect(form).toHaveCSS('border-radius','14px');await expect(save).toHaveCSS('border-radius','9px');expect(await save.evaluate(el=>el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+});
+test('Q018-036 individual: required project form fields reject empty name and genre',async({page})=>{
+ await open(page);await page.getByRole('button',{name:'＋ 新規プロジェクト',exact:true}).click();const form=page.locator('form.panel.form'),name=form.getByLabel('名称（必須）'),genre=form.getByLabel('ジャンル（必須・読点で複数指定）');await expect(name).toHaveAttribute('required','');await expect(genre).toHaveAttribute('required','');await name.fill('');await genre.fill('');expect(await form.evaluate((el:HTMLFormElement)=>el.checkValidity())).toBe(false);await name.fill('Required QA');await genre.fill('ゲーム');expect(await form.evaluate((el:HTMLFormElement)=>el.checkValidity())).toBe(true);
+});
+test('Q018-037 individual: archive dialog is modal and cancel preserves project',async({page})=>{
+ await open(page);await create(page,'Dialog QA');const card=page.locator('.project').filter({hasText:'Dialog QA'});await expect(card).toBeVisible();await card.getByRole('button',{name:'アーカイブ',exact:true}).click();const dialog=page.getByRole('dialog');await expect(dialog).toBeVisible();expect(await dialog.evaluate(el=>el.matches(':modal'))).toBe(true);await dialog.getByRole('button',{name:'キャンセル',exact:true}).click();await expect(dialog).toHaveCount(0);await expect(card).toBeVisible();
+});
+test('Q018-038 individual: committed project success is conveyed through status notification',async({page})=>{
+ await open(page);await create(page,'Notice QA');const notice=page.locator('.notice[role="status"]');await expect(notice).toHaveText('プロジェクトを保存しました');await expect(page.getByRole('heading',{name:'Notice QA',exact:true})).toBeVisible();
+});
+test('Q018-041 individual: home dashboard exposes live project count and official ledger metric',async({page})=>{
+ await open(page);const metric=page.locator('.metric').filter({hasText:'登録作品'});await expect(metric.locator('strong')).toHaveText('0');await create(page,'Dashboard QA');await expect(page.getByRole('heading',{name:'Dashboard QA',exact:true})).toBeVisible();await page.locator('aside').getByRole('button',{name:'開発司令室',exact:true}).click();await expect(metric.locator('strong')).toHaveText('1');await expect(page.locator('.metric').filter({hasText:'正式採用詳細仕様'}).locator('strong')).toHaveText('2640');
+});
+test('Q018-047 individual: home shortcut reaches official specification and audit rooms',async({page})=>{
+ await open(page);await page.getByRole('button',{name:'公式仕様台帳へ',exact:true}).click();await expect(page.getByRole('heading',{name:'公式仕様台帳',exact:true})).toBeVisible();await page.locator('aside').getByRole('button',{name:'開発司令室',exact:true}).click();await page.getByRole('button',{name:'初期計画100項目精査へ',exact:true}).click();await expect(page.locator('.specification-coverage')).toBeVisible();
+});
+test('Q018-051 individual: create project persists supplied name and genres in exported data',async({page})=>{
+ await open(page);await create(page,'Create QA');await expect(page.getByRole('heading',{name:'Create QA',exact:true})).toBeVisible();await settings(page);const dl=page.waitForEvent('download');await page.getByRole('button',{name:'JSONバックアップ出力',exact:true}).click();const data=JSON.parse(await readFile((await(await dl).path())!,'utf8'));expect(data.projects).toHaveLength(1);expect(data.projects[0].name).toBe('Create QA');expect(data.projects[0].genres).toEqual(['ゲーム','音楽']);
+});
+test('Q018-056 individual: project detail displays stored identity and timestamps',async({page})=>{
+ await open(page);await create(page,'Identity QA');const card=page.locator('.project').filter({hasText:'Identity QA'});await expect(card).toBeVisible();await card.getByText('詳細情報',{exact:true}).click();await expect(card.locator('details')).toContainText('ID:');await expect(card.locator('details')).toContainText('作成:');await expect(card.locator('details')).toContainText('更新:');await expect(card.locator('details p').first()).not.toHaveText('ID:');
+});
+test('Q018-061 individual: IndexedDB state contains committed project after save',async({page})=>{
+ await open(page);await create(page,'IndexedDB QA');await expect(page.getByText('プロジェクトを保存しました',{exact:true})).toBeVisible();const stored=await page.evaluate(()=>new Promise<any>((resolve,reject)=>{const request=indexedDB.open('jdd-foundation-v1',1);request.onerror=()=>reject(request.error);request.onsuccess=()=>{const db=request.result,tx=db.transaction('state','readonly'),q=tx.objectStore('state').get('main');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);tx.oncomplete=()=>db.close()}}));expect(stored.projects).toHaveLength(1);expect(stored.projects[0].name).toBe('IndexedDB QA');
+});
+test('Q018-071 individual: deletion requires confirmation and cancel is non-destructive',async({page})=>{
+ await open(page);await create(page,'Delete QA');const card=page.locator('.project').filter({hasText:'Delete QA'});await expect(card).toBeVisible();await card.getByRole('button',{name:'削除',exact:true}).click();const dialog=page.getByRole('dialog');await expect(dialog).toBeVisible();await dialog.getByRole('button',{name:'キャンセル',exact:true}).click();await expect(card).toBeVisible();await card.getByRole('button',{name:'削除',exact:true}).click();await confirm(page);await expect(page.getByText('ゴミ箱へ移動しました',{exact:true})).toBeVisible();await expect(card).toHaveCount(0);await page.locator('.tabs').getByRole('button',{name:'ゴミ箱',exact:true}).click();await expect(card).toBeVisible();
+});
