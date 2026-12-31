@@ -62,3 +62,10 @@ jobs:
           node-version: '22'
       - name: Verify deployed and GitHub main ledger against approved checkout
         run: node scripts/verify-public-ledger.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: public-ledger-audit
+          path: public-ledger-audit.json
+          if-no-files-found: warn
+          retention-days: 14
