@@ -22,7 +22,7 @@ export function initialAcceptanceReport(d:Data,commit:string){
  const latest=latestAcceptanceIndex(d,sha);
  const counts={pass:0,fail:0,blocked:0,missing:0};
  const items=auditRows.map(r=>{
-  const list=(history.get(r.id)??[]).slice().sort((a,b)=>Date.parse(a.at)-Date.parse(b.at)),manual=latest.get(r.id),result=manual?.result??'missing';counts[result]++;
+  const list=(history.get(r.id)??[]).slice().sort((a,b)=>Date.parse(a.at)-Date.parse(b.at)),manual=latest.get(r.id);const result:keyof typeof counts=manual?.result??'missing';counts[result]++;
   let failures=0,retests=0,awaiting=false;
   for(const v of list){if(v.result==='fail'){failures++;awaiting=true}else if(v.result==='pass'&&awaiting){retests++;awaiting=false}}
   return {id:r.id,name:r.name,individualPartial:individualVerifiedIds.has(r.id),result,recordedAt:manual?.at??null,records:list.length,failures,retests,awaitingRetest:awaiting};
