@@ -73,3 +73,9 @@ export function createHandoff(ledger,id,request,retrieval){
  const project=data.projects.find(p=>p.id===id);
  return {format:'jdd-chat-handoff',version:1,sharedRevision:data.revision,sharedUpdatedAt:data.updatedAt,...(retrieval===undefined?{}:{retrieval:retrievalContext(retrieval)}),project:{...project,name:PROJECTS[id],repository:REPO_ROOT+id},evidence:projectRecords(data,id).slice(-20),request:request.trim(),note:'観測された公開記録です。最新main、CI、公開画面、正式受入はチャット側で再確認してください。共有台帳の更新は公開可能な事実だけをレビュー付きPRで行います。'};
 }
+
+export function createEvidenceExport(ledger,id,kind='',state='',query='',retrieval){
+ const data=validateLedger(ledger),all=projectRecords(data,id),records=filterProjectRecords(data,id,kind,state,query);
+ const project=data.projects.find(p=>p.id===id);
+ return {format:'jdd-public-evidence-export',version:1,sharedRevision:data.revision,sharedUpdatedAt:data.updatedAt,project:{...project,name:PROJECTS[id]},...(retrieval===undefined?{}:{retrieval:retrievalContext(retrieval)}),scope:{kind,state,queryApplied:Boolean(String(query).normalize('NFKC').trim()),total:all.length,matched:records.length},records,note:'表示条件に一致する公開観測記録です。検索文字列や開発指示は含みません。正式受入・最新公開状態は独立確認してください。'};
+}

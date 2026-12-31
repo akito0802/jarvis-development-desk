@@ -1,13 +1,13 @@
 {
   "format": "jdd-chat-bridge",
   "version": 1,
-  "revision": 2,
-  "updatedAt": "2026-12-31T02:29:36Z",
+  "revision": 3,
+  "updatedAt": "2026-12-31T05:12:33Z",
   "projects": [
     {
       "id": "jarvis-development-desk",
-      "headSha": "0a8a3666dc14611b33ee9fa98e92fe528a890271",
-      "observedAt": "2026-12-31T02:29:36Z"
+      "headSha": "139054ae212461a949c956707f57100f15360171",
+      "observedAt": "2026-12-31T05:12:33Z"
     },
     {
       "id": "yokosuka-walk",
@@ -102,6 +102,33 @@
       "source": "https://github.com/akito0802/jarvis-development-desk/actions/runs/52816875955",
       "projectId": "jarvis-development-desk",
       "observedAt": "2026-12-31T02:29:36Z"
+    },
+    {
+      "id": "jdd-20261231-pr33-36",
+      "kind": "change",
+      "state": "code-observed",
+      "summary": "PR #33〜#36統合：共有台帳第2版・検索・公開後照合・履歴保護・検証証拠保存。",
+      "source": "https://github.com/akito0802/jarvis-development-desk/commit/139054ae212461a949c956707f57100f15360171",
+      "projectId": "jarvis-development-desk",
+      "observedAt": "2026-12-31T05:12:33Z"
+    },
+    {
+      "id": "jdd-20261231-ci243",
+      "kind": "test",
+      "state": "test-pass-reported",
+      "summary": "Foundation CI #243：基幹201・公開照合4・ブラウザ232件合格、依存監査0件。統合ツリー一致。",
+      "source": "https://github.com/akito0802/jarvis-development-desk/actions/runs/52897691920",
+      "projectId": "jarvis-development-desk",
+      "observedAt": "2026-12-31T05:12:33Z"
+    },
+    {
+      "id": "jdd-20261231-pages34-verified",
+      "kind": "release",
+      "state": "deployment-reported",
+      "summary": "Pages公開CI #34成功。13:10 JST、台帳第2版・8記録を承認済みコード、Pages、raw mainで完全一致確認。",
+      "source": "https://github.com/akito0802/jarvis-development-desk/actions/runs/52896971980",
+      "projectId": "jarvis-development-desk",
+      "observedAt": "2026-12-31T05:12:33Z"
     }
   ]
 }
