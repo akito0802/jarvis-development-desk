@@ -112,3 +112,11 @@ export function specificationWorkPacket(data:Data,sha:string,scope='',limit=20,r
  const rows=specificationRiskRows(data,sha,scope),all=specificationRiskQueue(rows,''),queue=risk?all.filter(r=>r.risks.includes(risk)):all,totalPages=Math.max(1,Math.ceil(queue.length/limit)),currentPage=Math.min(page,totalPages),offset=(currentPage-1)*limit,items=queue.slice(offset,offset+limit).map(r=>({id:r.id,name:r.name,risks:r.risks.filter(x=>x!=='reportedPass'),linkedTaskIds:r.taskIds,manualResult:r.manual?.result??'missing'}));
  return {schema:1,kind:'specification-work-packet',sha:sha.toLowerCase(),scope:scope||'all',risk:risk||'all',remaining:queue.length,allRemaining:all.length,page:currentPage,totalPages,limit,items,note:'端末内記録から抽出した照合候補。未紐付け・未記録は未実装の証明ではない。コードと外部証拠の確認が必要。'}
 }
+
+
+/** Full ID-level audit report; no private task text or unverified acceptance inference. */
+export function specificationAuditReport(data:Data,sha:string,scope=''){
+ if(scope&&!meetings.some(m=>m[0]===scope&&m[2]>0))throw Error('議題不正');
+ const rows=specificationRiskRows(data,sha,scope),summary=specificationRiskSummary(rows);
+ return {schema:1,kind:'specification-audit-report',sha:sha.toLowerCase(),scope:scope||'all',...summary,items:rows.map(r=>({id:r.id,implementation:r.progress.state,linkedTasks:r.progress.total,reportedTasks:r.progress.reported,implementationEvidence:r.progress.implementationEvidence,failedTests:r.progress.failedTests,manualResult:r.manual?.result??'missing',risks:r.risks.slice()})),note:'全対象IDの端末記録照合。リスク件数は重複を含む。未記録は未実装の証明ではなく、合格申告は独立検証済みを意味しない。'};
+}
