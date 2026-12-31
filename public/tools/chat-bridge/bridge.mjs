@@ -44,6 +44,12 @@ export function compareRevision(current,candidate){
  const prior=validateLedger(current);
  if(incoming.revision<prior.revision||incoming.updatedAt<prior.updatedAt)throw new Error('古い共有記録は適用しません');
  if(incoming.revision===prior.revision&&stable(incoming)!==stable(prior))throw new Error('同じ版番号の内容が競合しています');
+ if(incoming.revision>prior.revision){
+  const records=new Map(incoming.records.map(r=>[r.id,r]));
+  for(const old of prior.records)if(!records.has(old.id)||stable(records.get(old.id))!==stable(old))throw new Error('既存開発記録の欠落または変更を検出しました');
+  const projects=new Map(incoming.projects.map(p=>[p.id,p]));
+  for(const old of prior.projects){const next=projects.get(old.id);if(next.observedAt<old.observedAt||(next.observedAt===old.observedAt&&next.headSha!==old.headSha))throw new Error('作品観測日時の逆行または同時刻のSHA競合を検出しました');}
+ }
  return incoming;
 }
 export function projectRecords(ledger,id){

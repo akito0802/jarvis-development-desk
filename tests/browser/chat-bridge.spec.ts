@@ -92,3 +92,16 @@ test('bridge filters development evidence without narrowing handoff evidence',as
  const ledger=await fixture();await page.route(raw,route=>respond(route,ledger));await page.goto('/tools/chat-bridge/index.html');await expect(page.locator('#status')).toHaveText('GitHub共有記録を取得しました');await page.getByLabel('作品',{exact:true}).selectOption('jarvis-development-desk');const total=ledger.records.filter((r:any)=>r.projectId==='jarvis-development-desk').length;
  await page.getByLabel('記録の種類').selectOption('test');await page.getByLabel('記録の状態').selectOption('test-pass-reported');await page.getByLabel('開発記録検索').fill('ＣＩ #239');await expect(page.locator('#recordCount')).toHaveText('表示 1 / '+total+'件');await expect(page.locator('#records')).toContainText('Foundation CI #239');await page.getByLabel('今回の開発指示（2500文字以内）').fill('確認');await page.locator('#generate').click();const packet=JSON.parse(await page.locator('#packet').inputValue());expect(packet.evidence).toHaveLength(total);await page.getByLabel('開発記録検索').fill('nothing matches');await expect(page.locator('#records')).toContainText('条件に一致する記録なし');await expect(page.locator('#recordCount')).toHaveText('表示 0 / '+total+'件');
 });
+
+
+test('new ledger revision rejects missing or rewritten history and stale project observations',async()=>{
+ const {compareRevision}=await import('../../public/tools/chat-bridge/bridge.mjs');const base=await fixture();const next=()=>({...structuredClone(base),revision:base.revision+1});
+ const missing=next();missing.records.pop();expect(()=>compareRevision(base,missing)).toThrow(/既存開発記録/);
+ const changed=next();changed.records[0].summary='rewritten';expect(()=>compareRevision(base,changed)).toThrow(/既存開発記録/);
+ const stale=next();stale.projects[0].observedAt='2020-01-01T00:00:00Z';expect(()=>compareRevision(base,stale)).toThrow(/作品観測日時/);
+ const conflict=next();conflict.projects[0].headSha='a'.repeat(40);expect(()=>compareRevision(base,conflict)).toThrow(/SHA競合/);
+ const valid=next();valid.records.push({...valid.records[0],id:'new-observation'});valid.projects[0].observedAt=valid.updatedAt='2027-01-01T00:00:00Z';valid.projects[0].headSha='b'.repeat(40);expect(compareRevision(base,valid).records).toHaveLength(base.records.length+1);
+});
+test('bridge keeps last accepted ledger when a newer revision loses history',async({page})=>{
+ const original=await fixture(),next=structuredClone(original);next.revision++;let corrupt=false;await page.route(raw,route=>respond(route,corrupt?{...next,revision:next.revision+1,records:next.records.slice(1)}:next));await page.goto('/tools/chat-bridge/index.html');await expect(page.locator('#status')).toHaveText('GitHub共有記録を取得しました');await page.locator('#request').fill('検証を継続');await page.locator('#generate').click();await expect(page.locator('#copy')).toBeEnabled();corrupt=true;await page.locator('#refresh').click();await expect(page.locator('#status')).toContainText('最新取得に失敗');await expect(page.locator('#sourceLine')).toContainText('記録版 '+next.revision);await expect(page.locator('#request')).toHaveValue('検証を継続');await expect(page.locator('#copy')).toBeDisabled();
+});
