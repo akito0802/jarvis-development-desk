@@ -1,4 +1,4 @@
-import {RAW_URL,REPO_ROOT,PROJECTS,POLL_MS,validateLedger,compareRevision,createHandoff,projectRecords,filterProjectRecords} from './bridge.mjs';
+import {RAW_URL,REPO_ROOT,PROJECTS,POLL_MS,validateLedger,compareRevision,createHandoff,projectRecords,filterProjectRecords,createEvidenceExport} from './bridge.mjs';
 const el=id=>document.getElementById(id);
 const status=el('status'),source=el('sourceLine'),project=el('project'),records=el('records'),request=el('request'),packet=el('packet'),packetStatus=el('packetStatus');
 let current=null,origin='',busy=false,lastSuccess='',lastAttempt='',retrievalSource='bundled';
@@ -6,7 +6,7 @@ function renderTimes(){el('fetchTimes').textContent='GitHub取得試行：'+(las
 function clearPacket(message=''){
  packet.value='';el('copy').disabled=true;packetStatus.textContent=message;
 }
-function disablePacket(){el('generate').disabled=busy||!current||!request.value.trim()||request.value.length>2500}
+function disablePacket(){el('generate').disabled=busy||!current||!request.value.trim()||request.value.length>2500;el('exportEvidence').disabled=busy||!current}
 function render(){
  if(!current)return;
  if(!project.options.length){
@@ -57,6 +57,12 @@ async function start(){
 project.addEventListener('change',()=>{clearPacket('作品を変更しました。再生成してください。');render()});
 for(const id of ['recordKind','recordState','recordQuery'])el(id).addEventListener(id==='recordQuery'?'input':'change',()=>render());
 request.addEventListener('input',()=>{clearPacket();disablePacket()});
+el('exportEvidence').addEventListener('click',()=>{
+ if(busy||!current)return;
+ const data=createEvidenceExport(current,project.value,el('recordKind').value,el('recordState').value,el('recordQuery').value,{source:retrievalSource,attemptedAt:lastAttempt||null,succeededAt:lastSuccess||null});
+ const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='JDD-evidence-'+project.value+'-r'+current.revision+'.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ el('exportStatus').textContent='公開開発記録 '+data.records.length+'件のJSON出力を開始しました';
+});
 el('refresh').addEventListener('click',()=>void refresh());
 el('generate').addEventListener('click',()=>{
  try{if(busy)return;packet.value=JSON.stringify(createHandoff(current,project.value,request.value,{source:retrievalSource,attemptedAt:lastAttempt||null,succeededAt:lastSuccess||null}),null,2);el('copy').disabled=false;packetStatus.textContent='引継ぎ文を生成しました。参照元：'+origin+'。内容を確認してチャットに貼り付けてください。'}
