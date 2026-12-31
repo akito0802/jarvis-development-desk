@@ -632,3 +632,18 @@ test('PR observations preserve state and title changes without claiming merge',(
  assert.equal(groups.length,2);const g=groups.find(r=>r.repo===a.repo)!;assert.equal(g.category,'closed');assert.equal(g.observations.length,2);assert.deepEqual(g.observations.map(o=>o.state),['closed','open']);assert.equal(g.observations[1].title,'Old title');assert.equal(groups.find(r=>r.repo===other.repo)?.category,'open');assert.equal(JSON.stringify(rows),before);
  const conflict=prObservations([b,{...b,pulls:[{...b.pulls[0],state:'open'}]}])[0];assert.equal(conflict.conflict,true);assert.equal(conflict.category,'other');
 });
+
+
+test('snapshot stops further requests on explicit rate limit and preserves successful observations',async()=>{
+ const h='a'.repeat(40),calls:string[]=[];
+ const fake=async(input:RequestInfo|URL)=>{const u=String(input);calls.push(u);if(u.endsWith('/commits?per_page=10'))return new Response(JSON.stringify([{sha:h,commit:{message:'observed',committer:{date:'2027-01-01T00:00:00Z'}}}]),{status:200});if(u.endsWith('/branches?per_page=10'))return new Response('',{status:429,headers:{'retry-after':'60'}});return new Response(JSON.stringify({full_name:'example/repo',private:false}),{status:200});};
+ const result=await fetchSnapshot('https://github.com/example/repo',fake as typeof fetch);assert.equal(calls.length,3);assert.equal(result.commits.length,1);assert.equal(result.branches.length,0);assert.equal(result.runs.length,0);assert.match(result.errors.join(' '),/429/);assert.match(result.errors.join(' '),/60秒後/);assert.equal(result.errors.filter(x=>x.includes('追加通信なし')).length,3);assert.deepEqual(readSnapshotHistory(JSON.stringify([result])),[result]);
+ let limited=0;const rootLimit=async()=>{limited++;return new Response('',{status:403,headers:{'x-ratelimit-remaining':'0'}})};await assert.rejects(()=>fetchSnapshot('https://github.com/example/repo',rootLimit as typeof fetch),/API制限/);assert.equal(limited,1);
+});
+
+
+test('snapshot honors exhausted quota after a successful response',async()=>{
+ const h='a'.repeat(40),calls:string[]=[];
+ const fake=async(input:RequestInfo|URL)=>{const u=String(input);calls.push(u);if(u.endsWith('/commits?per_page=10'))return new Response(JSON.stringify([{sha:h,commit:{message:'last permitted result',committer:{date:'2027-01-01T00:00:00Z'}}}]),{status:200,headers:{'x-ratelimit-remaining':'0'}});return new Response(JSON.stringify({full_name:'example/repo',private:false}),{status:200});};
+ const result=await fetchSnapshot('https://github.com/example/repo',fake as typeof fetch);assert.equal(calls.length,2);assert.equal(result.commits.length,1);assert.equal(result.errors.filter(x=>x.includes('追加通信なし')).length,4);assert.equal(result.pulls.length,0);
+});
