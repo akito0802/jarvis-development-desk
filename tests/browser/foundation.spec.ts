@@ -648,3 +648,41 @@ test('formal full audit export includes all scoped IDs independently of candidat
 test('initial individual acceptance review pages all IDs and exports all 100 despite filter',async({page})=>{
  await open(page);await page.locator('aside').getByRole('button',{name:'初期計画精査',exact:true}).click();const coverage=page.locator('.specification-coverage');await coverage.getByText('全2,950仕様の議題別照合・次期開発候補',{exact:true}).click();await coverage.getByRole('button',{name:'候補を選択：Q018',exact:true}).click();const region=coverage.getByRole('region',{name:'初期100項目の個別試験照合'});await expect(region).toContainText('旧CIの部分証拠 55/100件 ／ 対象SHAの手動受入 0/100件');await region.getByLabel('初期個別試験の状態').selectOption('missing');await region.getByRole('button',{name:'次の個別試験ページ'}).click();await expect(region.getByRole('button',{name:'Q018-011の個別試験詳細'})).toBeVisible();await region.getByLabel('初期個別試験の状態').selectOption('retest');await expect(region.getByText('条件に一致する個別試験なし')).toBeVisible();const dl=page.waitForEvent('download');await region.getByRole('button',{name:'初期100項目の個別試験JSON出力'}).click();const report=JSON.parse(await readFile((await (await dl).path())!,'utf8'));expect(report.items).toHaveLength(100);expect(report.counts.missing).toBe(100);expect(report.baselinePartial).toBe(55);expect(report.awaitingRetest).toBe(0);
 });
+
+
+test('Q018-021 individual: reactor SVG loads and renders as header image',async({page,request})=>{
+ await open(page);const response=await request.get('/icon.svg');expect(response.ok()).toBeTruthy();const source=await response.text();expect(source).toContain('viewBox="0 0 512 512"');expect(source).toContain('<circle');expect(source).toContain('<path');const image=page.locator('header img');await expect(image).toBeVisible();await expect.poll(()=>image.evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth>0)).toBe(true);
+});
+test('Q018-022 individual: wordmark visible in desktop and mobile header',async({page})=>{
+ await open(page);for(const width of [1280,390]){await page.setViewportSize({width,height:844});await expect(page.locator('header .brand strong')).toHaveText('JARVIS');await expect(page.locator('header .brand small')).toHaveText('DEVELOPMENT DESK');await expect(page.locator('header .brand')).toBeVisible();}
+});
+test('Q018-023 individual: rounded square source and both generated PNG dimensions',async({request})=>{
+ const svg=await request.get('/icon.svg');expect(svg.ok()).toBeTruthy();expect(await svg.text()).toMatch(/<rect width="512" height="512" rx="112"/);for(const size of [192,512]){const r=await request.get('/icon-'+size+'.png');expect(r.ok()).toBeTruthy();const bytes=await r.body();expect(bytes.subarray(0,8).toString('hex')).toBe('89504e470d0a1a0a');expect(bytes.readUInt32BE(16)).toBe(size);expect(bytes.readUInt32BE(20)).toBe(size);}
+});
+test('Q018-024 individual: midnight blue is applied to rendered application',async({page})=>{
+ await open(page);await expect(page.locator('.app')).toHaveCSS('background-color','rgb(16, 27, 44)');await expect(page.locator('.app')).toHaveCSS('color','rgb(224, 237, 248)');
+});
+test('Q018-025 individual: shared design tokens resolve on actual elements in both themes',async({page})=>{
+ await open(page);const app=page.locator('.app');const snapshot=()=>app.evaluate(el=>{const c=getComputedStyle(el);return ['--bg','--panel','--accent','--fg','--line','--buttonText','--side'].map(k=>c.getPropertyValue(k).trim().toLowerCase())});expect(await snapshot()).toEqual(['#101b2c','#1d2e44','#9bc6eb','#e0edf8','#3b5069','#102034','#142236']);await page.locator('header').getByRole('button',{name:'テーマ切替',exact:true}).click();expect(await snapshot()).toEqual(['#f0f4f9','#fff','#285d96','#20354e','#cbd8e5','white','#e4edf5']);
+});
+test('Q018-026 individual: shared typography and heading scale are applied',async({page})=>{
+ await open(page);const info=await page.evaluate(()=>({body:getComputedStyle(document.body).fontFamily,button:getComputedStyle(document.querySelector('header button')!).fontFamily,h1:parseFloat(getComputedStyle(document.querySelector('main h1')!).fontSize),app:parseFloat(getComputedStyle(document.querySelector('.app')!).fontSize)}));expect(info.body).toContain('system-ui');expect(info.button).toContain('system-ui');expect(info.h1).toBeGreaterThan(info.app);
+});
+test('Q018-027 individual: default dark theme and explicit light-to-dark transition',async({page})=>{
+ await open(page);const app=page.locator('.app'),button=page.locator('header').getByRole('button',{name:'テーマ切替',exact:true});await expect(app).not.toHaveClass('app light');await button.click();await expect(app).toHaveCSS('background-color','rgb(240, 244, 249)');await button.click();await expect(app).toHaveCSS('background-color','rgb(16, 27, 44)');await expect(button).toHaveAttribute('aria-pressed','false');
+});
+test('Q018-030 individual: manifest and favicon references resolve with declared icons',async({page,request})=>{
+ await open(page);await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href','./manifest.webmanifest');await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href','./icon.svg');const r=await request.get('/manifest.webmanifest');expect(r.ok()).toBeTruthy();const m=await r.json();expect(m.name).toBe('JARVIS DEVELOPMENT DESK');expect(m.start_url).toBe('./');expect(m.scope).toBe('./');expect(m.icons.map((x:{sizes:string})=>x.sizes)).toEqual(['192x192','512x512','any']);for(const icon of m.icons)expect((await request.get('/'+icon.src)).ok()).toBeTruthy();
+});
+test('Q018-031 individual: shared header persists across room navigation',async({page})=>{
+ await page.setViewportSize({width:1280,height:844});await open(page);const header=page.locator('header');await expect(header).toHaveCount(1);await expect(header).toHaveCSS('position','sticky');await page.locator('aside').getByRole('button',{name:'プロジェクト',exact:true}).click();await expect(page.getByRole('heading',{name:'プロジェクト管理室',exact:true})).toBeVisible();await expect(header).toBeVisible();await expect(header.locator('.brand strong')).toHaveText('JARVIS');
+});
+test('Q018-032 individual: desktop sidebar opens the chosen workspace and tracks current room',async({page})=>{
+ await page.setViewportSize({width:1280,height:844});await open(page);const nav=page.locator('aside');await expect(nav).toBeVisible();await expect(nav.locator('button')).toHaveCount(16);const target=nav.getByRole('button',{name:'プロジェクト',exact:true});await target.click();await expect(target).toHaveAttribute('aria-current','page');await expect(nav.getByRole('button',{name:'開発司令室',exact:true})).not.toHaveAttribute('aria-current','page');await expect(page.getByRole('heading',{name:'プロジェクト管理室',exact:true})).toBeVisible();
+});
+test('Q018-033 individual: mobile bottom navigation opens projects and tracks current screen',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await open(page);const nav=page.locator('nav.bottom');await expect(nav).toBeVisible();await expect(nav.getByRole('button')).toHaveCount(4);const target=nav.getByRole('button',{name:'プロジェクト',exact:true});await target.click();await expect(target).toHaveAttribute('aria-current','page');await expect(page.getByRole('heading',{name:'プロジェクト管理室',exact:true})).toBeVisible();
+});
+test('Q018-039 individual: narrow and wide home layouts do not overflow viewport',async({page})=>{
+ await open(page);for(const width of [1280,768,390,320]){await page.setViewportSize({width,height:844});await expect(page.locator('main h1')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();}
+});
