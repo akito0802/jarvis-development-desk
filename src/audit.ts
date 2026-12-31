@@ -12,3 +12,20 @@ export function scopedAuditMarkdown(d:Data,commit:string){if(!/^[a-f0-9]{40}$/i.
 
 export function initialImplementationMatrix(){return auditRows.map(r=>({id:r.id,name:r.name,assessment:r.status,codeAndEvidence:r.evidence,formalAcceptance:'未判定',baselineRun:baselineCI,individualPartial:individualVerifiedIds.has(r.id)}))}
 export function individualEvidenceRows(onlyUnverified=false){return auditRows.filter(r=>!onlyUnverified||!individualVerifiedIds.has(r.id))}
+
+
+/** Exact-commit initial acceptance status, independent of the historical partial-evidence baseline. */
+export function initialAcceptanceReport(d:Data,commit:string){
+ if(!/^[a-f0-9]{40}$/i.test(commit))throw Error('40桁の対象SHAが必要');
+ const sha=commit.toLowerCase(),history=new Map<string,NonNullable<Data['acceptance']>>();
+ for(const v of d.acceptance??[]){if(v.commit!==sha||!v.specId.startsWith('Q018-'))continue;const list=history.get(v.specId)??[];list.push(v);history.set(v.specId,list)}
+ const latest=latestAcceptanceIndex(d,sha);
+ const counts={pass:0,fail:0,blocked:0,missing:0};
+ const items=auditRows.map(r=>{
+  const list=(history.get(r.id)??[]).slice().sort((a,b)=>Date.parse(a.at)-Date.parse(b.at)),manual=latest.get(r.id),result=manual?.result??'missing';counts[result]++;
+  let failures=0,retests=0,awaiting=false;
+  for(const v of list){if(v.result==='fail'){failures++;awaiting=true}else if(v.result==='pass'&&awaiting){retests++;awaiting=false}}
+  return {id:r.id,name:r.name,individualPartial:individualVerifiedIds.has(r.id),result,recordedAt:manual?.at??null,records:list.length,failures,retests,awaitingRetest:awaiting};
+ });
+ return {schema:1,kind:'initial-acceptance-report',sha,total:items.length,counts,baselinePartial:items.filter(r=>r.individualPartial).length,awaitingRetest:items.filter(r=>r.awaitingRetest).length,items,note:'対象SHAの手動申告・履歴のみ。旧CIの部分証拠は対象SHAの個別受入を意味しない。外部証拠・実機は独立検証が必要。'};
+}

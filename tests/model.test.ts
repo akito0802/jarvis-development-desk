@@ -198,7 +198,7 @@ test('command queue separates open meetings, unapproved documents and unfinished
 
 import {addSpecificationTaskBatch} from '../src/meeting.ts';
 import {filterSpecificationRows,priorityQueue} from '../src/specCatalog.ts';
-import {initialImplementationMatrix} from '../src/audit.ts';
+import {initialImplementationMatrix,initialAcceptanceReport} from '../src/audit.ts';
 test('batch creates planned tasks and skips already linked IDs in the same decision',()=>{const x=evidenceFixture();let d=setTaskSpecs(x.d,x.mid,x.tid,x.taskId,['Q018-064']);d=addSpecificationTaskBatch(d,x.mid,x.tid,['Q018-064','Q018-065','Q003-080']);const rows=taskRows(d.meetings!);assert.equal(rows.length,3);assert.equal(rows[1].task.status,'planned');assert.deepEqual(rows[1].task.specIds,['Q018-065']);assert.throws(()=>addSpecificationTaskBatch(d,x.mid,x.tid,['Q018-064']));assert.equal(taskRows(validateData(JSON.parse(JSON.stringify(d))).meetings!).length,3)});
 test('batch rejects duplicates invalid IDs and oversized inputs without mutation',()=>{const x=evidenceFixture();const before=JSON.stringify(x.d);for(const ids of [[],['Q018-064','Q018-064'],['Q999-001'],Array(101).fill('Q018-064')])assert.throws(()=>addSpecificationTaskBatch(x.d,x.mid,x.tid,ids));assert.equal(JSON.stringify(x.d),before)});
 test('specification search supports normalized ID, state and failed test evidence',()=>{const x=evidenceFixture();let d=setTaskSpecs(x.d,x.mid,x.tid,x.taskId,['Q018-064']);assert.equal(filterSpecificationRows(d,'Q018','ｑ０１８－０６４','planned','missing').length,1);d=appendTaskEvidence(d,x.mid,x.tid,x.taskId,'test','https://example.org/qa','Fail','fail');assert.equal(filterSpecificationRows(d,'Q018','','planned','failed').length,1);assert.equal(filterSpecificationRows(d,'Q018','','reported','failed').length,0)});
@@ -661,4 +661,11 @@ test('full specification audit exports every scoped ID without mistaking missing
  assert.equal(report.total,2950);assert.equal(report.needsReview,2950);assert.equal(report.items.length,2950);assert.equal(new Set(report.items.map(x=>x.id)).size,2950);assert.equal(report.sha,sha.toLowerCase());assert.equal(report.counts.failed,0);assert.equal(report.counts.unverified,2950);assert.equal(report.counts.unlinked,2950);
  assert.ok(report.items.every(x=>x.manualResult==='missing'&&x.implementation==='unlinked'&&x.linkedTasks===0));assert.match(report.note,/重複/);assert.equal(JSON.stringify(d),before);
  const scoped=specificationAuditReport(d,sha,'Q018');assert.equal(scoped.total,100);assert.ok(scoped.items.every(x=>x.id.startsWith('Q018-')));assert.throws(()=>specificationAuditReport(d,sha,'Q999'));assert.throws(()=>specificationAuditReport(d,'invalid'));
+});
+
+
+test('initial acceptance report separates historical partial checks and exact SHA retest history for all 100 IDs',()=>{
+ const a='a'.repeat(40),b='b'.repeat(40),d=blank();const record=(id:string,specId:string,commit:string,result:'pass'|'fail'|'blocked',at:string)=>({id,specId,commit,result,at,note:'fixture',url:'https://example.org/qa'});
+ const data={...d,acceptance:[record('1','Q018-001',a,'fail','2026-12-01T00:00:00Z'),record('2','Q018-001',a,'pass','2026-12-02T00:00:00Z'),record('3','Q018-002',a,'fail','2026-12-03T00:00:00Z'),record('4','Q018-003',a,'blocked','2026-12-04T00:00:00Z'),record('5','Q018-002',b,'pass','2026-12-05T00:00:00Z')]};
+ const before=JSON.stringify(data),r=initialAcceptanceReport(data,a);assert.equal(r.total,100);assert.equal(new Set(r.items.map(x=>x.id)).size,100);assert.equal(r.baselinePartial,55);assert.deepEqual(r.counts,{pass:1,fail:1,blocked:1,missing:97});assert.equal(r.awaitingRetest,1);assert.equal(r.items[0].retests,1);assert.equal(r.items[1].awaitingRetest,true);assert.equal(r.items[2].result,'blocked');assert.equal(initialAcceptanceReport(data,b).counts.pass,1);assert.equal(JSON.stringify(data),before);assert.throws(()=>initialAcceptanceReport(data,'bad'));
 });
