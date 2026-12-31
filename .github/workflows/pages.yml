@@ -22,6 +22,7 @@ jobs:
       - run: git diff --exit-code -- package.json package-lock.json
       - run: npm audit --audit-level=high
       - run: npm test
+      - run: node --test tests/public-ledger.test.mjs
       - run: node --experimental-strip-types scripts/benchmark.ts
       - run: npm run build
       - run: npx playwright install --with-deps chromium webkit
@@ -48,3 +49,16 @@ jobs:
       - uses: actions/configure-pages@v5
       - id: deployment
         uses: actions/deploy-pages@v4
+  public-ledger-verify:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify deployed and GitHub main ledger against approved checkout
+        run: node scripts/verify-public-ledger.mjs
