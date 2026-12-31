@@ -50,6 +50,10 @@ export function projectRecords(ledger,id){
  const data=validateLedger(ledger);if(!validProject(id))throw new Error('作品が不正です');
  return data.records.filter(r=>r.projectId===id).sort((a,b)=>a.observedAt.localeCompare(b.observedAt)||a.id.localeCompare(b.id));
 }
+export function filterProjectRecords(ledger,id,kind='',state='',query=''){
+ const needle=String(query).normalize('NFKC').toLowerCase().trim();
+ return projectRecords(ledger,id).filter(r=>(!kind||r.kind===kind)&&(!state||r.state===state)&&(!needle||[r.id,r.summary,r.source].some(v=>v.normalize('NFKC').toLowerCase().includes(needle))));
+}
 function retrievalContext(value){
  if(!keys(value,['source','attemptedAt','succeededAt'])||!['github','cached','bundled'].includes(value.source))throw new Error('取得元情報が不正です');
  const stamp=v=>v===null||(typeof v==='string'&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString()===v);

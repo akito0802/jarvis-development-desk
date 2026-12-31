@@ -1,4 +1,4 @@
-import {RAW_URL,REPO_ROOT,PROJECTS,POLL_MS,validateLedger,compareRevision,createHandoff,projectRecords} from './bridge.mjs';
+import {RAW_URL,REPO_ROOT,PROJECTS,POLL_MS,validateLedger,compareRevision,createHandoff,projectRecords,filterProjectRecords} from './bridge.mjs';
 const el=id=>document.getElementById(id);
 const status=el('status'),source=el('sourceLine'),project=el('project'),records=el('records'),request=el('request'),packet=el('packet'),packetStatus=el('packetStatus');
 let current=null,origin='',busy=false,lastSuccess='',lastAttempt='',retrievalSource='bundled';
@@ -17,8 +17,8 @@ function render(){
  source.textContent='記録版 '+current.revision+' / 更新 '+current.updatedAt+' / '+origin;
  const a=document.createElement('a');a.href=REPO_ROOT+row.id+'/commit/'+row.headSha;a.target='_blank';a.rel='noopener noreferrer';a.textContent=row.headSha;
  el('commit').replaceChildren(document.createTextNode('公開コミット観測：'),a,document.createTextNode(' / '+row.observedAt));
- records.replaceChildren();const rows=projectRecords(current,row.id);
- if(!rows.length){const p=document.createElement('p');p.textContent='登録済み開発記録なし';records.append(p)}
+ records.replaceChildren();const all=projectRecords(current,row.id),rows=filterProjectRecords(current,row.id,el('recordKind').value,el('recordState').value,el('recordQuery').value);el('recordCount').textContent='表示 '+rows.length+' / '+all.length+'件';
+ if(!rows.length){const p=document.createElement('p');p.textContent=all.length?'条件に一致する記録なし':'登録済み開発記録なし';records.append(p)}
  for(const r of rows.slice().reverse()){
   const article=document.createElement('article'),title=document.createElement('strong'),detail=document.createElement('p'),link=document.createElement('a');
   title.textContent=r.summary;detail.className='muted';detail.textContent=r.kind+' / '+r.state+' / '+r.observedAt;link.href=r.source;link.target='_blank';link.rel='noopener noreferrer';link.textContent='公開根拠を開く';article.append(title,detail,link);records.append(article);
@@ -55,6 +55,7 @@ async function start(){
  busy=false;await refresh();
 }
 project.addEventListener('change',()=>{clearPacket('作品を変更しました。再生成してください。');render()});
+for(const id of ['recordKind','recordState','recordQuery'])el(id).addEventListener(id==='recordQuery'?'input':'change',()=>render());
 request.addEventListener('input',()=>{clearPacket();disablePacket()});
 el('refresh').addEventListener('click',()=>void refresh());
 el('generate').addEventListener('click',()=>{
