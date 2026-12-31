@@ -1,13 +1,13 @@
 {
   "format": "jdd-chat-bridge",
   "version": 1,
-  "revision": 1,
-  "updatedAt": "2026-12-30T16:34:00Z",
+  "revision": 2,
+  "updatedAt": "2026-12-31T02:29:36Z",
   "projects": [
     {
       "id": "jarvis-development-desk",
-      "headSha": "faabafa89a6101d4c30f921e82862170677da465",
-      "observedAt": "2026-12-30T16:34:00Z"
+      "headSha": "0a8a3666dc14611b33ee9fa98e92fe528a890271",
+      "observedAt": "2026-12-31T02:29:36Z"
     },
     {
       "id": "yokosuka-walk",
@@ -75,6 +75,33 @@
       "summary": "絞込済み監査結果のCSV出力",
       "source": "https://github.com/akito0802/band-history-archive/commit/bf80f019cb35d1664e8accf10b9a96f00f4d12d9",
       "observedAt": "2026-12-30T16:34:00Z"
+    },
+    {
+      "id": "jdd-20261231-bridge-main",
+      "kind": "change",
+      "state": "code-observed",
+      "summary": "PR #29〜#32のmain統合：共有開発台帳・API制限対応・取得元識別・引継ぎ安全性",
+      "source": "https://github.com/akito0802/jarvis-development-desk/commit/0a8a3666dc14611b33ee9fa98e92fe528a890271",
+      "projectId": "jarvis-development-desk",
+      "observedAt": "2026-12-31T02:29:36Z"
+    },
+    {
+      "id": "jdd-20261231-ci239",
+      "kind": "test",
+      "state": "test-pass-reported",
+      "summary": "Foundation CI #239：単体201件・ブラウザ226件合格、依存監査0件。対象SHAとmainのツリー一致を確認。",
+      "source": "https://github.com/akito0802/jarvis-development-desk/actions/runs/52811747591",
+      "projectId": "jarvis-development-desk",
+      "observedAt": "2026-12-31T02:29:36Z"
+    },
+    {
+      "id": "jdd-20261231-pages29",
+      "kind": "release",
+      "state": "deployment-reported",
+      "summary": "Pages公開CI #29成功（PR #29統合版）。PR #30〜#32統合版の公開は未確認。",
+      "source": "https://github.com/akito0802/jarvis-development-desk/actions/runs/52816875955",
+      "projectId": "jarvis-development-desk",
+      "observedAt": "2026-12-31T02:29:36Z"
     }
   ]
 }

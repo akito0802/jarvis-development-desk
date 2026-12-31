@@ -86,3 +86,9 @@ test('handoff retrieval context is optional and validated',async()=>{
  expect(()=>createHandoff(data,'our-blue-days','確認',{source:'bundled',attemptedAt:stamp,succeededAt:stamp})).toThrow();
  expect(()=>createHandoff(data,'our-blue-days','確認',{source:'github',attemptedAt:stamp,succeededAt:null})).toThrow();
 });
+
+
+test('bridge filters development evidence without narrowing handoff evidence',async({page})=>{
+ const ledger=await fixture();await page.route(raw,route=>respond(route,ledger));await page.goto('/tools/chat-bridge/index.html');await expect(page.locator('#status')).toHaveText('GitHub共有記録を取得しました');await page.getByLabel('作品',{exact:true}).selectOption('jarvis-development-desk');const total=ledger.records.filter((r:any)=>r.projectId==='jarvis-development-desk').length;
+ await page.getByLabel('記録の種類').selectOption('test');await page.getByLabel('記録の状態').selectOption('test-pass-reported');await page.getByLabel('開発記録検索').fill('ＣＩ #239');await expect(page.locator('#recordCount')).toHaveText('表示 1 / '+total+'件');await expect(page.locator('#records')).toContainText('Foundation CI #239');await page.getByLabel('今回の開発指示（2500文字以内）').fill('確認');await page.locator('#generate').click();const packet=JSON.parse(await page.locator('#packet').inputValue());expect(packet.evidence).toHaveLength(total);await page.getByLabel('開発記録検索').fill('nothing matches');await expect(page.locator('#records')).toContainText('条件に一致する記録なし');await expect(page.locator('#recordCount')).toHaveText('表示 0 / '+total+'件');
+});
