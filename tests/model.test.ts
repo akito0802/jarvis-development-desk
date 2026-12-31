@@ -488,7 +488,7 @@ test('combined workspace backup validates every section and reports restore conf
  const current={...x.d,releases:x.d.releases!.map(r=>({...r,goal:'New goal'}))},before=JSON.stringify(current);assert.ok(inspectWorkspaceBundle(archive,current).restoreError);assert.equal(JSON.stringify(current),before);assert.throws(()=>inspectWorkspaceBundle({...archive,githubSnapshots:[{repo:'bad'}]},current));assert.throws(()=>inspectWorkspaceBundle({...archive,preferences:{schema:1,kind:'jdd-device-preferences',settings:{'unrelated-secret':'bad'}}},current));
 });
 
-import {specificationAuditGroups,specificationWorkPacket} from '../src/specCatalog.ts';
+import {specificationAuditGroups,specificationWorkPacket,specificationAuditReport} from '../src/specCatalog.ts';
 test('formal specification coverage partitions all 2950 IDs without treating missing records as implementation failure',()=>{
  const groups=specificationAuditGroups(blank(),'a'.repeat(40));assert.equal(groups.reduce((n,g)=>n+g.total,0),2950);assert.equal(groups.reduce((n,g)=>n+g.linked,0),0);assert.equal(groups.reduce((n,g)=>n+g.manualRecorded,0),0);assert.equal(groups.reduce((n,g)=>n+g.needsReview,0),2950);const p=specificationWorkPacket(blank(),'A'.repeat(40),'Q018',10);assert.equal(p.items.length,10);assert.equal(p.remaining,100);assert.equal(p.sha,'a'.repeat(40));assert.ok(p.items.every(x=>x.id.startsWith('Q018-')&&x.manualResult==='missing'));assert.match(p.note,/未実装の証明ではない/);assert.throws(()=>specificationWorkPacket(blank(),'a'.repeat(40),'Q999',10));assert.throws(()=>specificationWorkPacket(blank(),'a'.repeat(40),'',101));
 });
@@ -653,4 +653,12 @@ test('formal specification work packets page every risk-filtered candidate witho
  const d=blank(),sha='a'.repeat(40),first=specificationWorkPacket(d,sha,'Q018',10,'unverified',1),second=specificationWorkPacket(d,sha,'Q018',10,'unverified',2),last=specificationWorkPacket(d,sha,'Q018',10,'unverified',999);
  assert.equal(first.remaining,100);assert.equal(first.allRemaining,100);assert.equal(first.totalPages,10);assert.equal(first.items[0].id,'Q018-001');assert.equal(second.items[0].id,'Q018-011');assert.equal(last.page,10);assert.equal(last.items.at(-1)?.id,'Q018-100');assert.equal(new Set(Array.from({length:10},(_,i)=>specificationWorkPacket(d,sha,'Q018',10,'unverified',i+1).items).flat().map(x=>x.id)).size,100);
  const empty=specificationWorkPacket(d,sha,'Q018',10,'failed',2);assert.equal(empty.remaining,0);assert.equal(empty.allRemaining,100);assert.equal(empty.page,1);assert.equal(empty.items.length,0);assert.throws(()=>specificationWorkPacket(d,sha,'Q018',10,'reportedPass' as never));assert.throws(()=>specificationWorkPacket(d,sha,'Q018',10,'',0));
+});
+
+
+test('full specification audit exports every scoped ID without mistaking missing evidence for failure',()=>{
+ const d=blank(),sha='A'.repeat(40),before=JSON.stringify(d),report=specificationAuditReport(d,sha);
+ assert.equal(report.total,2950);assert.equal(report.needsReview,2950);assert.equal(report.items.length,2950);assert.equal(new Set(report.items.map(x=>x.id)).size,2950);assert.equal(report.sha,sha.toLowerCase());assert.equal(report.counts.failed,0);assert.equal(report.counts.unverified,2950);assert.equal(report.counts.unlinked,2950);
+ assert.ok(report.items.every(x=>x.manualResult==='missing'&&x.implementation==='unlinked'&&x.linkedTasks===0));assert.match(report.note,/重複/);assert.equal(JSON.stringify(d),before);
+ const scoped=specificationAuditReport(d,sha,'Q018');assert.equal(scoped.total,100);assert.ok(scoped.items.every(x=>x.id.startsWith('Q018-')));assert.throws(()=>specificationAuditReport(d,sha,'Q999'));assert.throws(()=>specificationAuditReport(d,'invalid'));
 });
