@@ -1,7 +1,8 @@
-import {RAW_URL,REPO_ROOT,PROJECTS,POLL_MS,validateLedger,compareRevision,createHandoff} from './bridge.mjs';
+import {RAW_URL,REPO_ROOT,PROJECTS,POLL_MS,validateLedger,compareRevision,createHandoff,projectRecords} from './bridge.mjs';
 const el=id=>document.getElementById(id);
 const status=el('status'),source=el('sourceLine'),project=el('project'),records=el('records'),request=el('request'),packet=el('packet'),packetStatus=el('packetStatus');
-let current=null,origin='',busy=false;
+let current=null,origin='',busy=false,lastSuccess='',lastAttempt='';
+function renderTimes(){el('fetchTimes').textContent='GitHub取得試行：'+(lastAttempt||'未実施')+' ／ 最終成功：'+(lastSuccess||'この画面では未取得');}
 function clearPacket(message=''){
  packet.value='';el('copy').disabled=true;packetStatus.textContent=message;
 }
@@ -16,7 +17,7 @@ function render(){
  source.textContent='記録版 '+current.revision+' / 更新 '+current.updatedAt+' / '+origin;
  const a=document.createElement('a');a.href=REPO_ROOT+row.id+'/commit/'+row.headSha;a.target='_blank';a.rel='noopener noreferrer';a.textContent=row.headSha;
  el('commit').replaceChildren(document.createTextNode('公開コミット観測：'),a,document.createTextNode(' / '+row.observedAt));
- records.replaceChildren();const rows=current.records.filter(r=>r.projectId===row.id);
+ records.replaceChildren();const rows=projectRecords(current,row.id);
  if(!rows.length){const p=document.createElement('p');p.textContent='登録済み開発記録なし';records.append(p)}
  for(const r of rows.slice().reverse()){
   const article=document.createElement('article'),title=document.createElement('strong'),detail=document.createElement('p'),link=document.createElement('a');
@@ -35,15 +36,15 @@ async function read(url){
 }
 async function refresh(){
  if(busy)return;
- busy=true;el('refresh').disabled=true;status.textContent='GitHub共有記録を確認中';
+ busy=true;lastAttempt=new Date().toISOString();renderTimes();el('refresh').disabled=true;status.textContent='GitHub共有記録を確認中';
  try{
-  const candidate=await read(RAW_URL),previous=current?.revision;
-  current=compareRevision(current,candidate);origin='GitHub main の共有台帳（取得成功）';
-  if(previous!==current.revision)clearPacket('共有記録が変更されました。引継ぎ文を再生成してください。');
+  const candidate=await read(RAW_URL),previous=current?.revision,previousOrigin=origin;
+  current=compareRevision(current,candidate);origin='GitHub main の共有台帳（取得成功）';lastSuccess=new Date().toISOString();renderTimes();
+  if(previous!==current.revision||previousOrigin!==origin)clearPacket('共有記録が変更されました。引継ぎ文を再生成してください。');
   render();status.textContent='GitHub共有記録を取得しました';
  }catch{
   status.textContent=current?'最新取得に失敗しました。表示中の記録は以前の観測値です。':'共有記録を取得できませんでした';
-  if(current){origin='最終成功記録（今回の取得は失敗）';render()}
+  if(current){origin=lastSuccess?'最終成功記録（今回の取得は失敗）':'配信同梱記録（GitHub取得は未成功）';clearPacket('最新取得に失敗しました。表示中の記録を確認して引継ぎ文を再生成してください。');render()}
  }finally{busy=false;el('refresh').disabled=false}
 }
 async function start(){
@@ -57,7 +58,7 @@ project.addEventListener('change',()=>{clearPacket('作品を変更しました�
 request.addEventListener('input',()=>{clearPacket();disablePacket()});
 el('refresh').addEventListener('click',()=>void refresh());
 el('generate').addEventListener('click',()=>{
- try{packet.value=JSON.stringify(createHandoff(current,project.value,request.value),null,2);el('copy').disabled=false;packetStatus.textContent='引継ぎ文を生成しました。内容を確認してチャットに貼り付けてください。'}
+ try{packet.value=JSON.stringify(createHandoff(current,project.value,request.value),null,2);el('copy').disabled=false;packetStatus.textContent='引継ぎ文を生成しました。参照元：'+origin+'。内容を確認してチャットに貼り付けてください。'}
  catch(e){clearPacket(e instanceof Error?e.message:'生成できませんでした')}
 });
 el('copy').addEventListener('click',async()=>{
