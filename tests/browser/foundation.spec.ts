@@ -757,3 +757,29 @@ test('Q018-086 individual: mobile viewport project form is reachable without hor
 test('Q018-087 individual: desktop browser reaches core rooms with visible headings',async({page})=>{
  await page.setViewportSize({width:1280,height:844});await open(page);for(const name of ['プロジェクト','公式仕様','品質保証','保存・設定']){await page.locator('aside').getByRole('button',{name,exact:true}).click();await expect(page.locator('main h1')).toHaveCount(1);await expect(page.locator('main h1')).toBeVisible();}
 });
+
+test('Q018-029 individual: startup loading state remains visible until real IndexedDB open succeeds',async({page})=>{
+ await page.addInitScript(()=>{
+  const original=indexedDB.open.bind(indexedDB);let released=false;const pending:Array<()=>void>=[];
+  window.addEventListener('jdd-qa-release-startup',()=>{released=true;for(const next of pending.splice(0))next()},{once:true});
+  Object.defineProperty(indexedDB,'open',{configurable:true,value:(name:string,version?:number)=>{
+   const req=version===undefined?original(name):original(name,version);
+   req.addEventListener('success',event=>{if(!released){event.stopImmediatePropagation();pending.push(()=>req.onsuccess?.call(req,event))}},true);return req;
+  }});
+ });
+ await page.goto('/');const startup=page.locator('.startup[role="status"]'),createButton=page.getByRole('button',{name:'＋ 新規プロジェクト',exact:true});
+ await expect(startup).toContainText('コア起動・保存データを読み込み中');await expect(startup.locator('img')).toBeVisible();await expect(createButton).toBeDisabled();
+ await page.evaluate(()=>window.dispatchEvent(new Event('jdd-qa-release-startup')));
+ await expect(createButton).toBeEnabled();await expect(startup).toHaveCount(0);
+});
+test('Q018-088 individual: representative navigation and project buttons execute expected actions (partial coverage)',async({page})=>{
+ await page.setViewportSize({width:1280,height:844});await open(page);
+ const nav=page.locator('aside button');await expect(nav).toHaveCount(16);
+ for(let i=0;i<16;i++){await nav.nth(i).click();await expect(nav.nth(i)).toHaveAttribute('aria-current','page');await expect(page.locator('main h1')).toBeVisible();}
+ await page.locator('aside').getByRole('button',{name:'開発司令室',exact:true}).click();await create(page,'Button Operation QA');const card=page.locator('.project').filter({hasText:'Button Operation QA'});await expect(card).toBeVisible();
+ await card.getByRole('button',{name:'編集',exact:true}).click();await expect(page.locator('form.panel.form')).toBeVisible();await page.getByLabel('名称（必須）').fill('Button Edited QA');await page.getByRole('button',{name:'保存する',exact:true}).click();const edited=page.locator('.project').filter({hasText:'Button Edited QA'});await expect(edited).toBeVisible();
+ await edited.getByRole('button',{name:'アーカイブ',exact:true}).click();await confirm(page);await expect(page.getByText('アーカイブしました',{exact:true})).toBeVisible();await page.locator('.tabs').getByRole('button',{name:'アーカイブ',exact:true}).click();await expect(edited).toBeVisible();await edited.getByRole('button',{name:'削除',exact:true}).click();await confirm(page);await expect(page.getByText('ゴミ箱へ移動しました',{exact:true})).toBeVisible();await page.locator('.tabs').getByRole('button',{name:'ゴミ箱',exact:true}).click();await edited.getByRole('button',{name:'復元',exact:true}).click();await confirm(page);await expect(page.getByText('復元しました',{exact:true})).toBeVisible();
+});
+test('initial individual evidence filter lists only the three unconfirmed historical IDs',async({page})=>{
+ await open(page);await page.locator('aside').getByRole('button',{name:'初期計画精査',exact:true}).click();const coverage=page.locator('.specification-coverage');await coverage.getByText('全2,950仕様の議題別照合・次期開発候補',{exact:true}).click();await coverage.getByRole('button',{name:'候補を選択：Q018',exact:true}).click();const region=coverage.getByRole('region',{name:'初期100項目の個別試験照合'});await expect(region).toContainText('旧・追加の部分証拠合計 97/100件');await region.getByLabel('初期個別試験の状態').selectOption('evidence-missing');await expect(region.locator('.entry-card')).toHaveCount(3);for(const id of ['Q018-001','Q018-029','Q018-088'])await expect(region.getByRole('button',{name:id+'の個別試験詳細'})).toBeVisible();
+});
