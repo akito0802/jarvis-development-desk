@@ -707,3 +707,10 @@ test('Q018 historical evidence reconciles all 100 IDs and preserves formal accep
  const r=initialAcceptanceReport(blank(),'b'.repeat(40)),matrix=initialImplementationMatrix();
  assert.equal(r.total,100);assert.equal(new Set(r.items.map(x=>x.id)).size,100);assert.equal(r.combinedPartial+r.missingPartialIds.length,100);assert.equal(r.items.filter(x=>x.additionalPartial&&x.individualPartial).length,0);assert.equal(matrix.filter(x=>x.additionalPartial!==null).length,42);assert.ok(matrix.every(x=>x.formalAcceptance==='未判定'));assert.equal(r.counts.missing,100);
 });
+
+test('full specification evidence report separates historical CI, current SHA and local evidence',()=>{
+ const sha='0a21e2b623e7c58ef4984390cc0b4a9931a250d3',empty=specificationAuditReport(blank(),sha);
+ assert.equal(empty.total,2950);assert.deepEqual(empty.evidenceCoverage,{historicalPartial:97,historicalMatchesTarget:18,localImplementation:0,localTest:0,neither:2853});
+ const x=evidenceFixture();let d=setTaskSpecs(x.d,x.mid,x.tid,x.taskId,['Q018-001','Q018-021']);d=appendTaskEvidence(d,x.mid,x.tid,x.taskId,'implementation','https://example.org/qa','PRIVATE FIXTURE NOTE','unverified');d=appendTaskEvidence(d,x.mid,x.tid,x.taskId,'test','https://example.org/test','PRIVATE TEST NOTE','pass');
+ const r=specificationAuditReport(d,sha,'Q018');assert.equal(r.evidenceCoverage.localImplementation,2);assert.equal(r.evidenceCoverage.localTest,2);assert.equal(r.evidenceCoverage.neither,2);const row=r.items.find(x=>x.id==='Q018-001')!;assert.equal(row.historicalPartial,null);assert.equal(row.manualResult,'missing');assert.deepEqual(row.localEvidenceRecords,{implementation:1,test:1});assert.ok(!JSON.stringify(r).includes('PRIVATE'));assert.ok(!JSON.stringify(r).includes('https://example.org'));
+});
