@@ -5,6 +5,7 @@ import type {Spec} from './specs.ts';
 import {recoveredOriginals} from './originals/recovered-q002-q011.ts';
 import {latestAcceptanceIndex} from './acceptance.ts';
 import {taskRows,isOpen,taskCounts} from './meeting.ts';
+import {individualVerifiedIds,expandedIndividualEvidence,baselineCI} from './audit.ts';
 export function resolveSpec(data:Data,s:Spec){
  const q=s.id.slice(0,4),i=Number(s.id.slice(-3))-1;
  const reference=s.name??recoveredOriginals[q]?.[i]??null;
@@ -117,6 +118,14 @@ export function specificationWorkPacket(data:Data,sha:string,scope='',limit=20,r
 /** Full ID-level audit report; no private task text or unverified acceptance inference. */
 export function specificationAuditReport(data:Data,sha:string,scope=''){
  if(scope&&!meetings.some(m=>m[0]===scope&&m[2]>0))throw Error('議題不正');
- const rows=specificationRiskRows(data,sha,scope),summary=specificationRiskSummary(rows);
- return {schema:1,kind:'specification-audit-report',sha:sha.toLowerCase(),scope:scope||'all',...summary,items:rows.map(r=>({id:r.id,implementation:r.progress.state,linkedTasks:r.progress.total,reportedTasks:r.progress.reported,implementationEvidence:r.progress.implementationEvidence,failedTests:r.progress.failedTests,manualResult:r.manual?.result??'missing',risks:r.risks.slice()})),note:'全対象IDの端末記録照合。リスク件数は重複を含む。未記録は未実装の証明ではなく、合格申告は独立検証済みを意味しない。'};
+ const rows=specificationRiskRows(data,sha,scope),summary=specificationRiskSummary(rows),links=specificationTaskIndex(data);
+ const historical=new Map<string,{ci:number;run:string;sha:string|null}>();
+ for(const id of individualVerifiedIds)historical.set(id,{ci:36,run:baselineCI,sha:null});
+ for(const batch of expandedIndividualEvidence)for(const id of batch.ids)historical.set(id,{ci:batch.ci,run:batch.run,sha:batch.sha});
+ const items=rows.map(r=>{
+  const evidence=(links.get(r.id)??[]).flatMap(t=>t.task.evidence??[]),history=historical.get(r.id)??null;
+  return {id:r.id,implementation:r.progress.state,linkedTasks:r.progress.total,reportedTasks:r.progress.reported,implementationEvidence:r.progress.implementationEvidence,failedTests:r.progress.failedTests,manualResult:r.manual?.result??'missing',risks:r.risks.slice(),historicalPartial:history,localEvidenceRecords:{implementation:evidence.filter(e=>e.kind==='implementation').length,test:evidence.filter(e=>e.kind==='test').length},historicalMatchesTarget:history?.sha===sha.toLowerCase()};
+ });
+ const evidenceCoverage={historicalPartial:items.filter(r=>r.historicalPartial!==null).length,historicalMatchesTarget:items.filter(r=>r.historicalMatchesTarget).length,localImplementation:items.filter(r=>r.localEvidenceRecords.implementation>0).length,localTest:items.filter(r=>r.localEvidenceRecords.test>0).length,neither:items.filter(r=>!r.historicalPartial&&!r.localEvidenceRecords.implementation&&!r.localEvidenceRecords.test).length};
+ return {schema:1,kind:'specification-audit-report',sha:sha.toLowerCase(),scope:scope||'all',...summary,evidenceCoverage,items,note:'全対象IDの端末記録照合。リスク件数は重複を含む。未記録は未実装の証明ではなく、合格申告は独立検証済みを意味しない。過去CIの部分証拠と端末内の未検証証拠は別集計。対象SHA一致でも正式受入とは異なる。'};
 }
