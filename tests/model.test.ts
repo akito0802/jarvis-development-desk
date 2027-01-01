@@ -669,3 +669,29 @@ test('initial acceptance report separates historical partial checks and exact SH
  const data={...d,acceptance:[record('1','Q018-001',a,'fail','2026-12-01T00:00:00Z'),record('2','Q018-001',a,'pass','2026-12-02T00:00:00Z'),record('3','Q018-002',a,'fail','2026-12-03T00:00:00Z'),record('4','Q018-003',a,'blocked','2026-12-04T00:00:00Z'),record('5','Q018-002',b,'pass','2026-12-05T00:00:00Z')]};
  const before=JSON.stringify(data),r=initialAcceptanceReport(data,a);assert.equal(r.total,100);assert.equal(new Set(r.items.map(x=>x.id)).size,100);assert.equal(r.baselinePartial,55);assert.deepEqual(r.counts,{pass:1,fail:1,blocked:1,missing:97});assert.equal(r.awaitingRetest,1);assert.equal(r.items[0].retests,1);assert.equal(r.items[1].awaitingRetest,true);assert.equal(r.items[2].result,'blocked');assert.equal(initialAcceptanceReport(data,b).counts.pass,1);assert.equal(JSON.stringify(data),before);assert.throws(()=>initialAcceptanceReport(data,'bad'));
 });
+
+import {readFileSync} from 'node:fs';
+const q018Source=(p:string)=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+test('Q018-004 individual: strict TypeScript configuration and build type gate',()=>{
+ const ts=JSON.parse(q018Source('tsconfig.json')),p=JSON.parse(q018Source('package.json'));assert.equal(ts.compilerOptions.strict,true);assert.equal(ts.compilerOptions.noEmit,true);assert.equal(ts.compilerOptions.jsx,'react');assert.ok(ts.include.includes('src'));assert.match(p.scripts.build,/tsc --noEmit && vite build/);assert.ok(p.devDependencies.typescript);
+});
+test('Q018-006 individual: Vite scripts and relative build entry configuration',()=>{
+ const p=JSON.parse(q018Source('package.json'));assert.equal(p.scripts.dev,'vite');assert.equal(p.scripts.preview,'vite preview');assert.ok(p.devDependencies.vite);const config=q018Source('vite.config.ts');assert.match(config,/base: '\.\/'/);assert.match(config,/index\.html/);
+});
+test('Q018-007 individual: source, tests, documentation and tool entrypoints exist',()=>{
+ for(const p of ['src/main.tsx','src/model.ts','src/App.tsx','tests/model.test.ts','tests/browser/foundation.spec.ts','docs/ROUND39_TRACEABILITY.md','tools/technology-registry/index.html','public/tools/chat-bridge/index.html'])assert.ok(q018Source(p).trim().length>0,p);
+});
+test('Q018-008 individual: development default and explicit approved publication build are separated',()=>{
+ const app=q018Source('src/App.tsx'),workflow=q018Source('.github/workflows/pages.yml');assert.ok(app.includes("import.meta.env.VITE_JDD_PUBLIC_RELEASE==='true'"));assert.match(workflow,/Build approved static publication/);assert.match(workflow,/VITE_JDD_PUBLIC_RELEASE: 'true'/);assert.ok(workflow.indexOf('npm run test:browser')<workflow.indexOf('Build approved static publication'));assert.ok(!JSON.parse(q018Source('package.json')).scripts.dev.includes('VITE_JDD_PUBLIC_RELEASE'));
+});
+test('Q018-009 individual: README documents executable setup and release quality rules',()=>{
+ const readme=q018Source('README.md'),p=JSON.parse(q018Source('package.json'));for(const cmd of ['dev','test','build','preview']){assert.ok(readme.includes('npm run '+cmd)||readme.includes('npm '+cmd));assert.ok(p.scripts[cmd]);}assert.match(readme,/Node\.js 22/);assert.match(readme,/秘密情報を入力しない/);assert.match(readme,/全合格した場合のみデプロイ/);
+});
+test('Q018-010 individual: Pages publication workflow preserves verification and deployment gates',()=>{
+ const w=q018Source('.github/workflows/pages.yml');for(const token of ['branches: [main]','npm audit --audit-level=high','npm test','npm run test:browser','actions/upload-pages-artifact@v3','needs: verify','actions/deploy-pages@v4','needs: deploy','node scripts/verify-public-ledger.mjs'])assert.ok(w.includes(token),token);assert.ok(w.indexOf('npm run test:browser')<w.indexOf('actions/upload-pages-artifact@v3'));assert.ok(w.indexOf('needs: verify')<w.indexOf('actions/deploy-pages@v4'));
+});
+test('Q018-091 individual: changelog retains initial draft and records approved foundation evidence',()=>{
+ const c=q018Source('CHANGELOG.md');assert.match(c,/v0\.1\.0/);assert.match(c,/Foundation development draft/);assert.match(c,/Foundation CI #251/);assert.match(c,/496/);assert.match(c,/正式受入/);
+});
+
+test('Q018 expanded CI evidence remains historical and disjoint from original 55',()=>{const r=initialAcceptanceReport(blank(),'a'.repeat(40));assert.equal(r.baselinePartial,55);assert.equal(r.expandedPartial,24);assert.equal(r.combinedPartial,79);assert.equal(r.counts.missing,100);assert.equal(r.items.find(x=>x.id==='Q018-021')?.additionalPartial?.ci,250);assert.equal(r.items.find(x=>x.id==='Q018-071')?.additionalPartial?.ci,251);});

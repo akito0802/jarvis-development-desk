@@ -723,3 +723,37 @@ test('Q018-061 individual: IndexedDB state contains committed project after save
 test('Q018-071 individual: deletion requires confirmation and cancel is non-destructive',async({page})=>{
  await open(page);await create(page,'Delete QA');const card=page.locator('.project').filter({hasText:'Delete QA'});await expect(card).toBeVisible();await card.getByRole('button',{name:'削除',exact:true}).click();const dialog=page.getByRole('dialog');await expect(dialog).toBeVisible();await dialog.getByRole('button',{name:'キャンセル',exact:true}).click();await expect(card).toBeVisible();await card.getByRole('button',{name:'削除',exact:true}).click();await confirm(page);await expect(page.getByText('ゴミ箱へ移動しました',{exact:true})).toBeVisible();await expect(card).toHaveCount(0);await page.locator('.tabs').getByRole('button',{name:'ゴミ箱',exact:true}).click();await expect(card).toBeVisible();
 });
+
+test('Q018-005 individual: React application renders root and live project form',async({page})=>{
+ await open(page);await expect(page.locator('#root .app')).toHaveCount(1);await page.getByRole('button',{name:'＋ 新規プロジェクト',exact:true}).click();await expect(page.locator('form.panel.form')).toBeVisible();await page.getByLabel('名称（必須）').fill('React QA');await expect(page.getByLabel('名称（必須）')).toHaveValue('React QA');
+});
+test('Q018-040 individual: unavailable security features are explicitly disclosed',async({page})=>{
+ await open(page);await settings(page);await expect(page.getByText(/同期・暗号化・認証は未実装です/)).toBeVisible();await expect(page.getByText(/秘密情報を入力しないでください/).first()).toBeVisible();
+});
+test('Q018-062 individual: theme value persists in LocalStorage independently of project state',async({page})=>{
+ await open(page);await page.locator('header').getByRole('button',{name:'テーマ切替',exact:true}).click();expect(await page.evaluate(()=>localStorage.getItem('jdd-theme'))).toBe('light');await page.reload();await open(page);await expect(page.locator('.app')).toHaveClass('app light');await page.locator('header').getByRole('button',{name:'テーマ切替',exact:true}).click();expect(await page.evaluate(()=>localStorage.getItem('jdd-theme'))).toBe('dark');
+});
+test('Q018-066 individual: project survives reload and is reachable from normal list',async({page})=>{
+ await open(page);await create(page,'Reload QA');await expect(page.getByRole('heading',{name:'Reload QA',exact:true})).toBeVisible();await page.reload();await open(page);await page.getByRole('button',{name:'一覧を見る'}).click();await expect(page.getByRole('heading',{name:'Reload QA',exact:true})).toBeVisible();
+});
+test('Q018-081 individual: production preview serves compiled module and loads application',async({page,request})=>{
+ await open(page);const module=page.locator('script[type="module"][src]').first(),src=await module.getAttribute('src');expect(src).toMatch(/assets\/.*\.js$/);const r=await request.get(new URL(src!,page.url()).href);expect(r.ok()).toBeTruthy();expect((await r.body()).length).toBeGreaterThan(1000);await expect(page.locator('main h1')).toBeVisible();
+});
+test('Q018-082 individual: saved project data can be exported and read back after reload',async({page})=>{
+ await open(page);await create(page,'Save Load QA');await expect(page.getByRole('heading',{name:'Save Load QA',exact:true})).toBeVisible();await page.reload();await open(page);await settings(page);const dl=page.waitForEvent('download');await page.getByRole('button',{name:'JSONバックアップ出力',exact:true}).click();const data=JSON.parse(await readFile((await(await dl).path())!,'utf8'));expect(data.schema).toBe(1);expect(data.projects).toHaveLength(1);expect(data.projects[0].name).toBe('Save Load QA');
+});
+test('Q018-083 individual: project creation rejects missing required values then accepts valid input',async({page})=>{
+ await open(page);await page.getByRole('button',{name:'＋ 新規プロジェクト',exact:true}).click();const form=page.locator('form.panel.form');await form.getByLabel('名称（必須）').fill('');await form.getByRole('button',{name:'保存する',exact:true}).click();await expect(form).toBeVisible();await form.getByLabel('名称（必須）').fill('Create Flow QA');await form.getByLabel('ジャンル（必須・読点で複数指定）').fill('ゲーム');await form.getByRole('button',{name:'保存する',exact:true}).click();await expect(page.getByRole('heading',{name:'Create Flow QA',exact:true})).toBeVisible();
+});
+test('Q018-084 individual: edit updates search and genre classification',async({page})=>{
+ await open(page);await create(page,'Before Edit QA');await expect(page.getByRole('heading',{name:'Before Edit QA',exact:true})).toBeVisible();await page.locator('.project').getByRole('button',{name:'編集',exact:true}).click();await page.getByLabel('名称（必須）').fill('After Edit QA');await page.getByLabel('ジャンル（必須・読点で複数指定）').fill('Web');await page.getByRole('button',{name:'保存する',exact:true}).click();await expect(page.getByRole('heading',{name:'After Edit QA',exact:true})).toBeVisible();await page.getByLabel('プロジェクト検索').fill('Before Edit QA');await expect(page.locator('.project')).toHaveCount(0);await page.getByLabel('プロジェクト検索').fill('After Edit QA');await page.getByLabel('ジャンルで絞り込み').selectOption('Web');await expect(page.getByRole('heading',{name:'After Edit QA',exact:true})).toBeVisible();
+});
+test('Q018-085 individual: valid backup restoration requires preview and explicit confirmation',async({page})=>{
+ await open(page);await create(page,'Restore QA');await expect(page.getByRole('heading',{name:'Restore QA',exact:true})).toBeVisible();await settings(page);const dl=page.waitForEvent('download');await page.getByRole('button',{name:'JSONバックアップ出力',exact:true}).click();const bytes=await readFile((await(await dl).path())!);const input=page.getByLabel('JSONファイル選択',{exact:true});await input.setInputFiles({name:'empty.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema:1,projects:[],history:[]}))});await expect(page.getByRole('heading',{name:'復元プレビュー',exact:true})).toBeVisible();await page.getByRole('button',{name:'復元する',exact:true}).click();await confirm(page);await expect(page.getByText(/登録 0 件/)).toBeVisible();await input.setInputFiles({name:'saved.json',mimeType:'application/json',buffer:bytes});await page.getByRole('button',{name:'復元する',exact:true}).click();await confirm(page);await expect(page.getByText(/登録 1 件/)).toBeVisible();
+});
+test('Q018-086 individual: mobile viewport project form is reachable without horizontal overflow',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await open(page);await page.locator('nav.bottom').getByRole('button',{name:'プロジェクト',exact:true}).click();await page.getByRole('button',{name:'＋ 新規登録',exact:true}).click();await expect(page.getByLabel('名称（必須）')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+});
+test('Q018-087 individual: desktop browser reaches core rooms with visible headings',async({page})=>{
+ await page.setViewportSize({width:1280,height:844});await open(page);for(const name of ['プロジェクト','公式仕様','品質保証','保存・設定']){await page.locator('aside').getByRole('button',{name,exact:true}).click();await expect(page.locator('main h1')).toHaveCount(1);await expect(page.locator('main h1')).toBeVisible();}
+});
