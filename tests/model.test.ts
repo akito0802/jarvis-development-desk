@@ -694,4 +694,16 @@ test('Q018-091 individual: changelog retains initial draft and records approved 
  const c=q018Source('CHANGELOG.md');assert.match(c,/v0\.1\.0/);assert.match(c,/Foundation development draft/);assert.match(c,/Foundation CI #251/);assert.match(c,/496/);assert.match(c,/正式受入/);
 });
 
-test('Q018 expanded CI evidence remains historical and disjoint from original 55',()=>{const r=initialAcceptanceReport(blank(),'a'.repeat(40));assert.equal(r.baselinePartial,55);assert.equal(r.expandedPartial,24);assert.equal(r.combinedPartial,79);assert.equal(r.counts.missing,100);assert.equal(r.items.find(x=>x.id==='Q018-021')?.additionalPartial?.ci,250);assert.equal(r.items.find(x=>x.id==='Q018-071')?.additionalPartial?.ci,251);});
+test('Q018 expanded CI evidence remains historical and disjoint from original 55',()=>{const r=initialAcceptanceReport(blank(),'a'.repeat(40));assert.equal(r.baselinePartial,55);assert.equal(r.expandedPartial,42);assert.equal(r.combinedPartial,97);assert.deepEqual(r.missingPartialIds,['Q018-001','Q018-029','Q018-088']);assert.equal(r.counts.missing,100);assert.equal(r.items.find(x=>x.id==='Q018-021')?.additionalPartial?.ci,250);assert.equal(r.items.find(x=>x.id==='Q018-071')?.additionalPartial?.ci,251);});
+
+import {execFileSync} from 'node:child_process';
+test('Q018-001 individual: existing Git repository identity and checked out commit',()=>{
+ const git=(...args:string[])=>execFileSync('git',args,{encoding:'utf8'}).trim();
+ assert.equal(git('rev-parse','--is-inside-work-tree'),'true');assert.match(git('rev-parse','HEAD'),/^[a-f0-9]{40}$/);
+ const origin=git('remote','get-url','origin');assert.ok(origin);
+ if(process.env.GITHUB_ACTIONS==='true'){assert.equal(process.env.GITHUB_REPOSITORY,'akito0802/jarvis-development-desk');assert.match(origin,/github\.com[:/]akito0802\/jarvis-development-desk(?:\.git)?\/?$/i);}
+});
+test('Q018 historical evidence reconciles all 100 IDs and preserves formal acceptance distinction',()=>{
+ const r=initialAcceptanceReport(blank(),'b'.repeat(40)),matrix=initialImplementationMatrix();
+ assert.equal(r.total,100);assert.equal(new Set(r.items.map(x=>x.id)).size,100);assert.equal(r.combinedPartial+r.missingPartialIds.length,100);assert.equal(r.items.filter(x=>x.additionalPartial&&x.individualPartial).length,0);assert.equal(matrix.filter(x=>x.additionalPartial!==null).length,42);assert.ok(matrix.every(x=>x.formalAcceptance==='未判定'));assert.equal(r.counts.missing,100);
+});
