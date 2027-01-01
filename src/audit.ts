@@ -15,6 +15,7 @@ export function individualEvidenceRows(onlyUnverified=false){return auditRows.fi
 
 
 /** Exact-commit initial acceptance status, independent of the historical partial-evidence baseline. */
+export const expandedIndividualEvidence=[{"ci":250,"sha":"110ddcf4995713f441f64d2b8fb78be4afe83b2e","run":"https://github.com/akito0802/jarvis-development-desk/actions/runs/52933215546","ids":["Q018-021","Q018-022","Q018-023","Q018-024","Q018-025","Q018-026","Q018-027","Q018-030","Q018-031","Q018-032","Q018-033","Q018-039"]},{"ci":251,"sha":"84ab3101550cae20ad6db2baa1f4df60b43c285c","run":"https://github.com/akito0802/jarvis-development-desk/actions/runs/52984223419","ids":["Q018-028","Q018-034","Q018-035","Q018-036","Q018-037","Q018-038","Q018-041","Q018-047","Q018-051","Q018-056","Q018-061","Q018-071"]}];
 export function initialAcceptanceReport(d:Data,commit:string){
  if(!/^[a-f0-9]{40}$/i.test(commit))throw Error('40桁の対象SHAが必要');
  const sha=commit.toLowerCase(),history=new Map<string,NonNullable<Data['acceptance']>>();
@@ -25,7 +26,7 @@ export function initialAcceptanceReport(d:Data,commit:string){
   const list=(history.get(r.id)??[]).slice().sort((a,b)=>Date.parse(a.at)-Date.parse(b.at)),manual=latest.get(r.id);const result:keyof typeof counts=manual?.result??'missing';counts[result]++;
   let failures=0,retests=0,awaiting=false;
   for(const v of list){if(v.result==='fail'){failures++;awaiting=true}else if(v.result==='pass'&&awaiting){retests++;awaiting=false}}
-  return {id:r.id,name:r.name,individualPartial:individualVerifiedIds.has(r.id),result,recordedAt:manual?.at??null,records:list.length,failures,retests,awaitingRetest:awaiting};
+  return {id:r.id,name:r.name,individualPartial:individualVerifiedIds.has(r.id),additionalPartial:expandedIndividualEvidence.find(b=>b.ids.includes(r.id))??null,result,recordedAt:manual?.at??null,records:list.length,failures,retests,awaitingRetest:awaiting};
  });
- return {schema:1,kind:'initial-acceptance-report',sha,total:items.length,counts,baselinePartial:items.filter(r=>r.individualPartial).length,awaitingRetest:items.filter(r=>r.awaitingRetest).length,items,note:'対象SHAの手動申告・履歴のみ。旧CIの部分証拠は対象SHAの個別受入を意味しない。外部証拠・実機は独立検証が必要。'};
+ return {schema:1,kind:'initial-acceptance-report',sha,total:items.length,counts,baselinePartial:items.filter(r=>r.individualPartial).length,expandedPartial:items.filter(r=>r.additionalPartial!==null).length,combinedPartial:items.filter(r=>r.individualPartial||r.additionalPartial!==null).length,awaitingRetest:items.filter(r=>r.awaitingRetest).length,items,note:'対象SHAの手動申告・履歴のみ。旧CIの部分証拠は対象SHAの個別受入を意味しない。外部証拠・実機は独立検証が必要。'};
 }
