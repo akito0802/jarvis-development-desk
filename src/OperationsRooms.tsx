@@ -17,7 +17,7 @@ export function IntegrationRoom({data,busy,commit}:Props){
  const [calls,setCalls]=React.useState<CallEntry[]>([]),callId=React.useRef(0),inFlight=React.useRef(false);
  async function readObserved<T>(name:string,path:string,interpret:(raw:unknown)=>T):Promise<T>{
   const id=++callId.current,startedAt=Date.now(),start=performance.now();
-  setCalls(old=>[{id,name,path,status:'running',startedAt},...old].slice(0,20));
+  setCalls(old=>[{id,name,path,status:'running' as const,startedAt},...old].slice(0,20));
   try{const result=interpret(await githubRead(path));const duration=Math.max(0,Math.round(performance.now()-start));
    setCalls(old=>old.map(e=>e.id===id?{...e,status:'success',duration,result}:e));return result;
   }catch(error){const duration=Math.max(0,Math.round(performance.now()-start)),message=String(error).slice(0,500);
