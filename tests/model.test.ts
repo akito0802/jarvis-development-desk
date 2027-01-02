@@ -799,3 +799,26 @@ test('change reports preserve old records and validate assigned agents and befor
  assert.deepEqual(prepareRestore(d,{...d,governance:undefined,operations:undefined}).governance,d.governance);
  const invalid=JSON.parse(JSON.stringify(d));invalid.operations.agents=[];assert.throws(()=>validateData(invalid));
 });
+
+test('affectUI combined acceptance: all 2950 reference identities survive cross-module records and backup restore',()=>{
+ const sha='a'.repeat(40),base=registerRecoveredOriginals(blank()),reference=catalogExport(base,sha).items.map(x=>[x.id,x.reference]);
+ let d=putProject(base,project);d=createMeeting(d,'Combined review','test');const mid=d.meetings![0].id;
+ d=addTopic(d,mid,'Feature','single',[{title:'A',detail:''},{title:'B',detail:''}]);const tid=d.meetings![0].topics[0].id;
+ d=reviewTopic(d,mid,tid,'held','Check first');d=saveVote(d,mid,tid,[d.meetings![0].topics[0].options[0].id]);d=reviewTopic(d,mid,tid,'approved','Confirmed');d=addImplementationTask(d,mid,tid,'Build');
+ const taskId=taskRows(d.meetings!)[0].task.id;d=setTaskSpecs(d,mid,tid,taskId,['Q016-001','Q018-035']);
+ d=createRelease(d,'test','v0.1.0','','');const rid=d.releases![0].id;d=linkTask(d,rid,taskId);
+ d=addCase(d,rid,'Combined test','Expected',true,taskId);d=addRun(d,rid,d.releases![0].cases[0].id,'pass','Manual fixture','');
+ d=addDepartment(d,'Engineering');const dept=d.operations!.departments[0].id;d=addAgent(d,dept,'Lead','Build');d=addAgent(d,dept,'Reviewer','QA');const [a,b]=d.operations!.agents;d=setAgentSupervisor(d,b.id,a.id);
+ d=addMission(d,'test',a.id,'Transfer');const missionId=d.operations!.missions[0].id;
+ d=offerHandoff(d,missionId,{toId:b.id,implementation:'Reported',remaining:'Verify',tests:'Manual fixture only',next:'Run CI'});d=answerHandoff(d,missionId,d.operations!.missions[0].handoffs![0].id,'accepted','Confirmed');
+ d=addChange(d,rid,'fix','Combined report',{agentId:b.id,comparison:{before:'old',after:'new'}});
+ d=addMilestone(d,'test','Review','2027-01-31',['Q018-035']);
+ const restored=validateData(JSON.parse(JSON.stringify(d)));assert.deepEqual(restored,d);
+ const merged=prepareRestore(d,{...d,meetings:undefined,releases:undefined,operations:undefined,governance:undefined,planning:undefined});
+ for(const key of ['meetings','releases','operations','governance','planning'] as const)assert.deepEqual(merged[key],d[key],key);
+ const report=catalogExport(merged,sha);assert.equal(report.items.length,2950);assert.deepEqual(report.items.map(x=>[x.id,x.reference]),reference);assert.ok(report.items.every(x=>x.acceptance===null&&x.adopted===true));
+ assert.deepEqual(catalogSummary(merged),{total:2950,reference:2950,missingReference:0,conflicts:0,uniqueIds:2950});
+ const totals=analyticsTotals(analyticsRows(merged,'2027-01-02'));assert.equal(totals.tests.pass,1);assert.equal(totals.tasks.planned,1);assert.equal(totals.milestones.planned,1);assert.equal(totals.compared,0);
+ assert.equal(merged.governance!.changes[0].agentId,merged.operations!.missions[0].agentId);
+ assert.equal(initialAcceptanceReport(merged,sha).counts.missing,100);assert.equal(specificationAuditReport(merged,sha).total,2950);
+});
