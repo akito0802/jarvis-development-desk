@@ -85,3 +85,5 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit
       - name: Confirm actual public workspace boots and navigation works
         run: node scripts/verify-public-workspace.mjs
+      - name: Verify actual public chat bridge and local handoff
+        run: node scripts/verify-public-chat-bridge.mjs
