@@ -33,6 +33,23 @@ import {createDocument,reviseDocument,approveDocument,addGitEvidence,addChange,r
 test('governance documents preserve approval history, reject unsafe evidence and protect restore',()=>{let d=putProject(blank(),project);d=createRelease(d,'test','v0.2.0','','');const rid=d.releases![0].id;d=createDocument(d,'test','Doc','First');const doc=d.governance!.documents[0];d=approveDocument(d,doc.id,doc.revisions[0].id,'Reviewer','Reviewed');assert.throws(()=>approveDocument(d,doc.id,doc.revisions[0].id,'Other','Again'));d=reviseDocument(d,doc.id,'Doc 2','Second','Revision');assert.equal(d.governance!.documents[0].revisions[0].approval?.by,'Reviewer');assert.equal(d.governance!.documents[0].revisions[1].approval,undefined);assert.throws(()=>addGitEvidence(d,rid,'pr','https://github.com/example/repo/actions/runs/1','Wrong'));assert.throws(()=>addGitEvidence(d,rid,'ci','https://github.com/example/repo/actions/runs/1?token=x','Unsafe'));d=addGitEvidence(d,rid,'ci','https://github.com/example/repo/actions/runs/1','Manual');d=addChange(d,rid,'fix','Fix QA');assert.equal(releaseGate(d,d.releases![0]).ready,false);assert.match(releaseReport(d,d.releases![0]),/外部CIの合否は自動確認していません/);assert.match(releaseReport(d,d.releases![0],true),/Fix QA/);assert.deepEqual(validateData(JSON.parse(JSON.stringify(d))),d);assert.deepEqual(prepareRestore(d,{...d,governance:undefined}).governance,d.governance);});
 
 import {addDepartment,addAgent,addMission,updateMission,repositoryName,evidenceTarget,compareEvidence,githubRead,repositorySummary,analysisMetrics} from '../src/operations.ts';
+import {reviewTopic} from '../src/meeting.ts';
+test('Decision Inbox preserves official decisions and records explicit review snapshots',()=>{
+ let d=createMeeting(putProject(blank(),project),'Review','test');const mid=d.meetings![0].id;
+ d=addTopic(d,mid,'Choice','single',[{title:'A',detail:''},{title:'B',detail:''}]);const tid=d.meetings![0].topics[0].id;
+ const topic=()=>d.meetings![0].topics[0];
+ assert.throws(()=>reviewTopic(d,mid,tid,'approved',''));
+ assert.throws(()=>reviewTopic(d,mid,tid,'held',''));
+ d=reviewTopic(d,mid,tid,'held','Needs review');assert.equal(topic().decisions.length,0);
+ d=saveVote(d,mid,tid,[topic().options[0].id]);d=reviewTopic(d,mid,tid,'rejected','Needs revision');assert.equal(topic().decisions.length,0);
+ d=reviewTopic(d,mid,tid,'approved','Confirmed');assert.equal(topic().decisions.length,1);
+ assert.equal(topic().inboxReviews![2].decisionId,topic().decisions[0].id);
+ assert.throws(()=>reviewTopic(d,mid,tid,'rejected','No'));
+ d=reopen(d,mid,tid,'New information');d=reviewTopic(d,mid,tid,'held','Wait');assert.equal(topic().decisions.length,1);
+ assert.deepEqual(validateData(JSON.parse(JSON.stringify(d))),d);
+ assert.deepEqual(topic().inboxReviews!.map(r=>r.action),['held','rejected','approved','held']);
+ const invalid=JSON.parse(JSON.stringify(d));invalid.meetings[0].topics[0].inboxReviews[2].decisionId='missing';assert.throws(()=>validateData(invalid));
+});
 test('AI registry preserves mission history and validates references; public GitHub read and evidence matching',async()=>{let d=putProject(blank(),project);d=addDepartment(d,'QA');const dept=d.operations!.departments[0].id;assert.throws(()=>addAgent(d,'missing','AI','QA'));d=addAgent(d,dept,'AI','QA');d=addMission(d,'test',d.operations!.agents[0].id,'Test');d=updateMission(d,d.operations!.missions[0].id,'reported','Manual report');assert.equal(d.operations!.missions[0].history.length,2);assert.deepEqual(validateData(JSON.parse(JSON.stringify(d))),d);assert.deepEqual(prepareRestore(d,{...d,operations:undefined}).operations,d.operations);assert.equal(analysisMetrics(d).missions,1);assert.throws(()=>repositoryName('https://github.com/a/b?token=x'));const repo=repositoryName('https://github.com/Owner/Repo');assert.equal(repo,'owner/repo');const e={kind:'ci' as const,url:'https://github.com/owner/repo/actions/runs/12'};assert.equal(evidenceTarget(e).path,'/repos/owner/repo/actions/runs/12');const raw={id:12,html_url:e.url,status:'completed',conclusion:'failure'};assert.equal(compareEvidence(e,raw,repo).matched,true);assert.match(compareEvidence(e,raw,repo).detail,/failure/);assert.equal(compareEvidence(e,{...raw,id:13},repo).matched,false);assert.throws(()=>compareEvidence(e,raw,'other/repo'));const fetcher=async (input:RequestInfo|URL,init?:RequestInit)=>{assert.equal(input,'https://api.github.com/repos/owner/repo');assert.equal(init?.method,'GET');assert.equal(init?.credentials,'omit');return new Response(JSON.stringify({full_name:'Owner/Repo',default_branch:'main',private:false}))};assert.equal(repositorySummary(await githubRead('/repos/owner/repo',fetcher as typeof fetch),repo).branch,'main');await assert.rejects(()=>githubRead('/user',fetcher as typeof fetch));});
 
 import {addModule,addTemplateModules,saveEntry,addAsset,addAssetUse} from '../src/specialty.ts';
@@ -740,6 +757,19 @@ test('AI explicit command chain round trips, rejects missing/self/cyclic links a
  assert.equal(cleared.operations!.agents[2].supervisorId,undefined);
  assert.equal(d.operations!.agents[2].supervisorId,review.id);
  assert.ok(protectedRestoreConflicts(d,cleared).some(x=>x.kind==='agent'&&x.id===builder.id));
+});
+
+import {analyticsRows,analyticsTotals} from '../src/analyticsOverview.ts';
+test('portfolio analytics groups records by project and distinguishes missing hours and latest quality',()=>{
+ const x=evidenceFixture();let d=x.d;d=putProject(d,{...project,id:'archived',name:'Archived',archived:true});d=putProject(d,{...project,id:'empty',name:'Empty'});
+ d=addCase(d,x.rid,'QA','Expected',true,x.taskId);const cid=d.releases![0].cases[0].id;
+ d=addRun(d,x.rid,cid,'fail','First','');d=addRun(d,x.rid,cid,'pass','Retest','');
+ d=addCase(d,x.rid,'Unrun','Expected',true,'');
+ d=addMilestone(d,'test','Compared','2026-12-01',[]);d=addMilestone(d,'test','Missing actual','2026-12-02',[]);
+ d={...d,planning:{...d.planning!,milestones:d.planning!.milestones.map((m,i)=>({...m,work:i===0?{plannedHours:3,actualHours:5,progress:40}:{plannedHours:9}}))}};
+ const before=JSON.stringify(d),rows=analyticsRows(d,'2027-01-02'),row=rows.find(r=>r.id==='test')!,totals=analyticsTotals(rows);
+ assert.equal(rows.length,2);assert.equal(row.tasks.planned,1);assert.deepEqual(row.tests,{pass:1,fail:0,blocked:0,untested:1});assert.equal(row.requiredPending,1);
+ assert.equal(row.work.compared,1);assert.equal(row.work.plannedHours,3);assert.equal(row.work.actualHours,5);assert.equal(row.work.meanProgress,40);assert.equal(row.work.overdue,2);assert.equal(totals.overBudget,1);assert.equal(rows.find(r=>r.id==='empty')!.work.meanProgress,null);assert.equal(JSON.stringify(d),before);
 });
 
 import {offerHandoff,answerHandoff,handoffMessage} from '../src/operations.ts';
