@@ -69,3 +69,18 @@ jobs:
           path: public-ledger-audit.json
           if-no-files-found: warn
           retention-days: 14
+  public-workspace-verify:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Confirm actual public workspace boots and navigation works
+        run: node scripts/verify-public-workspace.mjs
