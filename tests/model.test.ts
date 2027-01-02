@@ -716,3 +716,28 @@ test('full specification evidence report separates historical CI, current SHA an
 });
 
 test('evidence pages cover all historical and unrecorded IDs without overlap',()=>{const r=specificationAuditReport(blank(),'b05bf41dff2f9d085d420616eba173cba7078c24');assert.equal(r.evidenceCoverage.historicalMatchesTarget,55);const p=specificationEvidencePage(r,'historical',1,20);assert.equal(p.total,100);assert.equal(p.totalPages,5);assert.equal(new Set(Array.from({length:5},(_,i)=>specificationEvidencePage(r,'historical',i+1,20).items).flat().map(x=>x.id)).size,100);assert.equal(specificationEvidencePage(r,'none').total,2850);assert.equal(specificationEvidencePage(r,'localTest').total,0);assert.equal(specificationEvidencePage(r,'target').total,55);assert.throws(()=>specificationEvidencePage(r,'none',0));});
+
+import {setAgentSupervisor} from '../src/operations.ts';
+test('AI explicit command chain round trips, rejects missing/self/cyclic links and preserves prior backups',()=>{
+ let d=addDepartment(blank(),'Engineering');d=addDepartment(d,'QA');
+ const [eng,qa]=d.operations!.departments;
+ d=addAgent(d,eng.id,'Lead','Lead');d=addAgent(d,qa.id,'Reviewer','QA');d=addAgent(d,eng.id,'Builder','Implementation');
+ const [lead,review,builder]=d.operations!.agents;
+ assert.deepEqual(validateData(JSON.parse(JSON.stringify(d))),d);
+ assert.equal(lead.supervisorId,undefined);
+ const before=JSON.stringify(d);
+ assert.throws(()=>setAgentSupervisor(d,lead.id,lead.id),/循環/);
+ assert.throws(()=>setAgentSupervisor(d,lead.id,'missing'),/参照/);
+ assert.throws(()=>setAgentSupervisor(d,'missing',lead.id),/担当者なし/);
+ assert.equal(JSON.stringify(d),before);
+ d=setAgentSupervisor(d,review.id,lead.id);
+ d=setAgentSupervisor(d,builder.id,review.id);
+ assert.equal(d.operations!.agents[2].supervisorId,review.id);
+ assert.throws(()=>setAgentSupervisor(d,lead.id,builder.id),/循環/);
+ assert.deepEqual(validateData(JSON.parse(JSON.stringify(d))),d);
+ assert.deepEqual(prepareRestore(d,{...d,operations:undefined}).operations,d.operations);
+ const cleared=setAgentSupervisor(d,builder.id,undefined);
+ assert.equal(cleared.operations!.agents[2].supervisorId,undefined);
+ assert.equal(d.operations!.agents[2].supervisorId,review.id);
+ assert.ok(protectedRestoreConflicts(d,cleared).some(x=>x.kind==='agent'&&x.id===builder.id));
+});
