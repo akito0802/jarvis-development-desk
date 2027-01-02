@@ -76,3 +76,29 @@ el('copy').addEventListener('click',async()=>{
 setInterval(()=>{if(el('auto').checked&&!document.hidden)void refresh()},POLL_MS);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&el('auto').checked)void refresh()});
 void start();
+
+import {LIVE_URL,validateLive,freshness} from './live.mjs';
+let liveBusy=false,liveCurrent=null;
+async function refreshLive(){
+ if(liveBusy)return;liveBusy=true;
+ const label=el('liveStatus'),list=el('liveProjects'),abort=new AbortController(),timer=setTimeout(()=>abort.abort(),10000);
+ try{
+  const r=await fetch(LIVE_URL,{cache:'no-store',credentials:'omit',redirect:'error',signal:abort.signal,referrerPolicy:'no-referrer'});if(!r.ok)throw Error('HTTP');
+  const raw=await r.text();if(raw.length>100000)throw Error('size');const next=validateLive(JSON.parse(raw));if(liveCurrent&&next.observedAt<liveCurrent.observedAt)throw Error('older');
+  const fresh=freshness(next);if(fresh==='future')throw Error('future');
+  liveCurrent=next;label.textContent=(fresh==='stale'?'古い観測（最新未確認）':'取得成功（観測値）')+' / '+next.observedAt;
+  list.replaceChildren();
+  for(const p of next.projects){
+   const article=document.createElement('article'),title=document.createElement('strong'),head=document.createElement('p'),info=document.createElement('p');title.textContent=PROJECTS[p.id];
+   if(p.head){const link=document.createElement('a');link.href=REPO_ROOT+p.id+'/commit/'+p.head;link.textContent=p.head.slice(0,12);link.target='_blank';link.rel='noopener noreferrer';head.append('main観測：',link)}else head.textContent='main：未取得';
+   info.textContent='公開PR：'+(p.pulls===null?'未取得':p.pulls.length+'件（最大10件）')+' ／ CI：'+(p.runs===null?'未取得':p.runs.length+'件（最大10件）');article.append(title,head,info);
+   for(const run of p.runs??[]){const line=document.createElement('p'),link=document.createElement('a');link.href=REPO_ROOT+p.id+'/actions/runs/'+run.id;link.textContent='CI '+run.id;link.target='_blank';link.rel='noopener noreferrer';line.append(link,' / '+run.status+' / '+(run.conclusion??'未確定')+' / '+run.sha.slice(0,8));article.append(line)}
+   list.append(article);
+  }
+ }catch{label.textContent=liveCurrent?'最新取得失敗（前回観測 '+liveCurrent.observedAt+'）':'自動観測未取得・未公開';}
+ finally{clearTimeout(timer);liveBusy=false}
+}
+el('refresh').addEventListener('click',()=>void refreshLive());
+setInterval(()=>{if(el('auto').checked&&!document.hidden)void refreshLive()},POLL_MS);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&el('auto').checked)void refreshLive()});
+void refreshLive();
