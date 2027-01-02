@@ -788,3 +788,14 @@ test('mission handoff preserves prior assignments, validates responses and chang
  assert.deepEqual(prepareRestore(d,{...d,operations:undefined}).operations,d.operations);
  const invalid=JSON.parse(JSON.stringify(d));invalid.operations.missions[0].agentId=a.id;assert.throws(()=>validateData(invalid));
 });
+
+test('change reports preserve old records and validate assigned agents and before-after data',()=>{
+ const x=evidenceFixture();let d=x.d;d=addDepartment(d,'Dev');d=addAgent(d,d.operations!.departments[0].id,'Reviewer','QA');const agentId=d.operations!.agents[0].id;
+ d=addChange(d,x.rid,'feature','Legacy report');const old=d.governance!.changes[0];
+ assert.throws(()=>addChange(d,x.rid,'fix','Bad owner',{agentId:'missing'}));assert.throws(()=>addChange(d,x.rid,'fix','Incomplete',{comparison:{before:'',after:'fixed'}}));
+ d=addChange(d,x.rid,'fix','New report',{agentId,comparison:{before:'old',after:'new'}});
+ assert.deepEqual(d.governance!.changes[0],old);assert.equal(d.governance!.changes[1].agentId,agentId);
+ assert.deepEqual(validateData(JSON.parse(JSON.stringify(d))),d);
+ assert.deepEqual(prepareRestore(d,{...d,governance:undefined,operations:undefined}).governance,d.governance);
+ const invalid=JSON.parse(JSON.stringify(d));invalid.operations.agents=[];assert.throws(()=>validateData(invalid));
+});

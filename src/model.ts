@@ -47,8 +47,8 @@ export function validateData(input:unknown):Data{
  const meetings=d.meetings===undefined?undefined:validateMeetings(d.meetings,projects.map(p=>p.id));
  const templates=d.templates===undefined?undefined:validateTemplates(d.templates);
  const releases=d.releases===undefined?undefined:validateReleases(d.releases,{projects,meetings});
- const governance=d.governance===undefined?undefined:validateGovernance(d.governance,{projects,releases});
  const operations=d.operations===undefined?undefined:validateOperations(d.operations,{projects});
+ const governance=d.governance===undefined?undefined:validateGovernance(d.governance,{projects,releases,operations});
  const specialty=d.specialty===undefined?undefined:validateSpecialty(d.specialty,{projects});
  const acceptance=d.acceptance===undefined?undefined:validateAcceptance(d.acceptance);
  const planning=d.planning===undefined?undefined:validatePlanning(d.planning,projects,releases??[]);
@@ -124,8 +124,8 @@ export function prepareRestore(current:Data,incoming:Data):Data{
  const templates=mergeRecords(current.templates??[],next.templates??[],'テンプレート競合');
  const releases=mergeRecords(current.releases??[],next.releases??[],'バージョン・品質記録の競合');
  if(releases.length)validateReleases(releases,{projects:next.projects,meetings});
- const governance=mergeGovernance(current.governance,next.governance,{projects:next.projects,releases});
  const operations=mergeOperations(current.operations,next.operations,{projects:next.projects});
+ const governance=mergeGovernance(current.governance,next.governance,{projects:next.projects,releases,operations});
  const specialty=mergeSpecialty(current.specialty,next.specialty,{projects:next.projects});
  const acceptance=mergeAcceptance(current.acceptance,next.acceptance);
  const planning=mergePlanning(current.planning,next.planning,next.projects,releases);
