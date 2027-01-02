@@ -13,9 +13,9 @@ export default function CommandCenterOverview({data,ready,go}:Props){
  const recent=data.history.slice(0,5);
  const status=[
   {label:'実装報告（未検証）',change:tasks.reported+' / '+tasks.total+'件'},
-  {label:'依存待ち',change:tasks.blocked+'件',tone:tasks.blocked>0?'bad' as const:'neutral' as const},
+  {label:'依存待ち',change:tasks.blocked+'件'},
   {label:'試験合格申告',change:qa.pass+' / '+qa.tests+'件'},
-  {label:'未解決不具合',change:qa.openBugs+'件',tone:qa.openBugs>0?'bad' as const:'neutral' as const}
+  {label:'未解決不具合',change:qa.openBugs+'件'}
  ];
  return <section className="panel jdd-command-overview" aria-labelledby="jdd-command-overview-title">
  <div className="line"><h2 id="jdd-command-overview-title">開発状況・変更記録</h2><small>端末内データ</small></div>
