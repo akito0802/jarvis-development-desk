@@ -3,7 +3,9 @@ import {specs} from './specs.ts';
 const officialSpecIds=new Set(specs.map(s=>s.id));
 export type Option={id:string;title:string;detail:string};
 export type Decision={id:string;at:string;selected:string[];reason:string;revisionReason:string;snapshot?:{title:string;mode:Topic['mode'];options:Option[]}};
-export type Topic={id:string;title:string;mode:'single'|'multiple';options:Option[];vote:string[];decisions:Decision[];revisionReason:string;parentId?:string;edits?:TopicEdit[];tasks?:ImplementationTask[]};
+export type ReviewAction='approved'|'rejected'|'held';
+export type InboxReview={id:string;at:string;action:ReviewAction;reason:string;title:string;mode:Topic['mode'];options:Option[];selected:string[];decisionId?:string};
+export type Topic={id:string;title:string;mode:'single'|'multiple';options:Option[];vote:string[];decisions:Decision[];revisionReason:string;parentId?:string;edits?:TopicEdit[];tasks?:ImplementationTask[];inboxReviews?:InboxReview[]};
 export type TopicEdit={at:string;reason:string;title:string;options:Option[]};
 export type ImplementationTask={id:string;decisionId:string;title:string;status:'planned'|'active'|'reported';priority?:'S'|'A'|'B'|'C'|'D';version?:string;dependsOn?:string[];evidence?:TaskEvidence[];specIds?:string[]};
 export type TaskEvidence={id:string;at:string;kind:'implementation'|'test';url:string;note:string;result:'unverified'|'pass'|'fail'};
@@ -23,7 +25,9 @@ export function validateMeetings(input:unknown,projectIds:string[]):Meeting[]{
  const options=readOptions(y.options);
  const decisions=arr(y.decisions,100).map((d,i)=>{const z=obj(d);const s=z.snapshot===undefined?undefined:obj(z.snapshot);if(s&&s.mode!=='single'&&s.mode!=='multiple')throw Error('保存版の方式が不正');const snapshot=s?{title:str(s.title,200),mode:s.mode as Topic['mode'],options:readOptions(s.options)}:undefined;return {id:str(z.id,100),at:date(z.at),selected:selected(z.selected,snapshot?.options??options,snapshot?.mode??mode,true),reason:str(z.reason,2000,false),revisionReason:str(z.revisionReason,1000,i>0),...(snapshot?{snapshot}:{})}});unique(decisions.map(d=>d.id));
  const revisionReason=str(y.revisionReason,1000,false);if(!decisions.length&&revisionReason)throw Error('再審議履歴が不正');
- const parentId=y.parentId===undefined?undefined:str(y.parentId,100);const edits=y.edits===undefined?undefined:arr(y.edits,100).map(e=>{const z=obj(e);return {at:date(z.at),reason:str(z.reason,1000),title:str(z.title,200),options:readOptions(z.options)}});const tasks=y.tasks===undefined?undefined:arr(y.tasks,200).map(e=>{const z=obj(e);const decisionId=str(z.decisionId,100);if(!decisions.some(d=>d.id===decisionId)||!['planned','active','reported'].includes(String(z.status)))throw Error('実装タスクの参照または状態が不正');return {id:str(z.id,100),decisionId,title:str(z.title,200),status:z.status as ImplementationTask['status'],...taskMetadata(z)}});if(tasks)unique(tasks.map(t=>t.id));return {id:str(y.id,100),title:str(y.title,200),mode,options,vote:selected(y.vote,options,mode),decisions,revisionReason,...(parentId?{parentId}:{}),...(edits?{edits}:{}),...(tasks?{tasks}:{})} as Topic});
+ const parentId=y.parentId===undefined?undefined:str(y.parentId,100);const edits=y.edits===undefined?undefined:arr(y.edits,100).map(e=>{const z=obj(e);return {at:date(z.at),reason:str(z.reason,1000),title:str(z.title,200),options:readOptions(z.options)}});const tasks=y.tasks===undefined?undefined:arr(y.tasks,200).map(e=>{const z=obj(e);const decisionId=str(z.decisionId,100);if(!decisions.some(d=>d.id===decisionId)||!['planned','active','reported'].includes(String(z.status)))throw Error('実装タスクの参照または状態が不正');return {id:str(z.id,100),decisionId,title:str(z.title,200),status:z.status as ImplementationTask['status'],...taskMetadata(z)}});if(tasks)unique(tasks.map(t=>t.id));
+ const inboxReviews=y.inboxReviews===undefined?undefined:arr(y.inboxReviews,100).map(v=>{const r=obj(v),action=r.action,reviewMode=r.mode;if(action!=='approved'&&action!=='rejected'&&action!=='held')throw Error('承認状態が不正');if(reviewMode!=='single'&&reviewMode!=='multiple')throw Error('承認時の投票方式が不正');const reviewOptions=readOptions(r.options),chosen=selected(r.selected,reviewOptions,reviewMode,action==='approved'),decisionId=r.decisionId===undefined?undefined:str(r.decisionId,100);if(action==='approved'){const d=decisions.find(d=>d.id===decisionId);if(!d||JSON.stringify(d.selected)!==JSON.stringify(chosen)||!d.snapshot||d.snapshot.title!==r.title||d.snapshot.mode!==reviewMode||JSON.stringify(d.snapshot.options)!==JSON.stringify(reviewOptions))throw Error('承認と正式決定の参照が不正')}else if(decisionId!==undefined)throw Error('未採用判断に正式決定を紐付けできません');return {id:str(r.id,100),at:date(r.at),action,reason:str(r.reason,2000,action!=='approved'),title:str(r.title,200),mode:reviewMode,options:reviewOptions,selected:chosen,...(decisionId?{decisionId}:{})} as InboxReview;});if(inboxReviews)unique(inboxReviews.map(r=>r.id));
+ return {id:str(y.id,100),title:str(y.title,200),mode,options,vote:selected(y.vote,options,mode),decisions,revisionReason,...(parentId?{parentId}:{}),...(edits?{edits}:{}),...(tasks?{tasks}:{}),...(inboxReviews?{inboxReviews}:{})} as Topic});
  unique(topics.map(t=>t.id));for(const [i,t] of topics.entries()){if(t.parentId&&!topics.slice(0,i).some(p=>p.id===t.parentId))throw Error('親議題の参照が不正');if(topicNumber(topics,t).split('.').length>5)throw Error('議題階層は5段まで');}const projectId=str(x.projectId,100);if(!projectIds.includes(projectId))throw Error('会議の紐付け先プロジェクトが存在しません');return {id:str(x.id,100),title:str(x.title,200),projectId,createdAt:date(x.createdAt),topics}});
  unique(result.map(x=>x.id));validateTaskGraph(result);return result;
 }
@@ -42,6 +46,16 @@ export function addTopic(d:Data,mid:string,title:string,mode:Topic['mode'],optio
 export function isOpen(t:Topic){return t.decisions.length===0||!!t.revisionReason}
 export function saveVote(d:Data,mid:string,tid:string,ids:string[]):Data{return editTopic(d,mid,tid,t=>{if(!isOpen(t))throw Error('正式採用済みです');return {...t,vote:selected(ids,t.options,t.mode,true)}})}
 export function adopt(d:Data,mid:string,tid:string,reason:string):Data{return editTopic(d,mid,tid,t=>{if(!isOpen(t))throw Error('正式採用済みです');return {...t,decisions:[...t.decisions,{id:id(),at:new Date().toISOString(),selected:selected(t.vote,t.options,t.mode,true),reason,revisionReason:t.revisionReason,snapshot:{title:t.title,mode:t.mode,options:t.options}}],revisionReason:''}})}
+/** A review is an explicit user action. Rejection/hold do not revoke an earlier adopted version. */
+export function reviewTopic(d:Data,mid:string,tid:string,action:ReviewAction,reason:string):Data{
+ const topic=d.meetings?.find(m=>m.id===mid)?.topics.find(t=>t.id===tid);
+ if(!topic||!isOpen(topic))throw Error('審議中の議題を選択してください');
+ if(action!=='approved'&&action!=='rejected'&&action!=='held')throw Error('承認状態が不正');
+ if((topic.inboxReviews?.length??0)>=100)throw Error('意思決定履歴の上限100件');
+ const note=str(reason,2000,action!=='approved');
+ const next=action==='approved'?adopt(d,mid,tid,note):d;
+ return editTopic(next,mid,tid,t=>({...t,inboxReviews:[...(t.inboxReviews??[]),{id:id(),at:new Date().toISOString(),action,reason:note,title:topic.title,mode:topic.mode,options:topic.options,selected:topic.vote,...(action==='approved'?{decisionId:t.decisions.at(-1)!.id}:{})}]}));
+}
 export function reopen(d:Data,mid:string,tid:string,reason:string):Data{return editTopic(d,mid,tid,t=>{if(isOpen(t))throw Error('すでに審議中です');return {...t,revisionReason:str(reason,1000),vote:[]}})}
 const md=(s:string)=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/[\\`*_\[\]#|]/g,'\\$&').replace(/[\r\n]+/g,' ');
 export function meetingMarkdown(m:Meeting,projectName:string):string{
