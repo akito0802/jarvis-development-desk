@@ -7,7 +7,7 @@ import {repoKey} from './model.ts';
 export type Revision={id:string;at:string;title:string;body:string;reason:string;approval?:{at:string;by:string;note:string}};
 export type DesignDoc={id:string;projectId:string;revisions:Revision[]};
 export type GitEvidence={id:string;releaseId:string;at:string;kind:'commit'|'pr'|'ci';url:string;note:string};
-export type ChangeNote={id:string;releaseId:string;at:string;kind:'feature'|'fix'|'docs';text:string};
+export type ChangeNote={id:string;releaseId:string;at:string;kind:'feature'|'fix'|'docs';text:string;agentId?:string;comparison?:{before:string;after:string}};
 export type Governance={documents:DesignDoc[];evidence:GitEvidence[];changes:ChangeNote[]};
 const uid=()=>crypto.randomUUID(),now=()=>new Date().toISOString();
 export const emptyGovernance=():Governance=>({documents:[],evidence:[],changes:[]});
@@ -24,13 +24,13 @@ export function githubEvidenceURL(raw:unknown,kind:GitEvidence['kind']){
  const tail=kind==='commit'?'commit/[a-fA-F0-9]{40}':kind==='pr'?'pull/[1-9][0-9]*':'actions/runs/[1-9][0-9]*';
  if(!new RegExp(base+tail+'/?$').test(u.pathname)||!repoKey('https://github.com/'+u.pathname.split('/').slice(1,3).join('/')))throw Error('証拠分類とURLが一致しません');return value;
 }
-export function validateGovernance(raw:unknown,d:Pick<Data,'projects'|'releases'>):Governance{
+export function validateGovernance(raw:unknown,d:Pick<Data,'projects'|'releases'|'operations'>):Governance{
  const x=obj(raw),releases=d.releases??[];
  const documents=arr(x.documents,1000).map(v=>{const o=obj(v),projectId=str(o.projectId,100);if(!d.projects.some(p=>p.id===projectId))throw Error('資料の作品参照が不正');
  const revisions=arr(o.revisions,200).map((v,i)=>{const r=obj(v);const a=r.approval===undefined?undefined:obj(r.approval);return {id:str(r.id,100),at:at(r.at),title:str(r.title,200),body:body(r.body),reason:str(r.reason,1000,i>0),...(a?{approval:{at:at(a.at),by:str(a.by,120),note:str(a.note,1000)}}:{})}});
  if(!revisions.length)throw Error('版がありません');unique(revisions.map(r=>r.id));return {id:str(o.id,100),projectId,revisions}});
  const evidence=arr(x.evidence,10000).map(v=>{const o=obj(v),releaseId=str(o.releaseId,100),kind=o.kind;if(kind!=='commit'&&kind!=='pr'&&kind!=='ci')throw Error('証拠分類が不正');if(!releases.some(r=>r.id===releaseId))throw Error('証拠の版参照が不正');return {id:str(o.id,100),releaseId,at:at(o.at),kind,url:githubEvidenceURL(o.url,kind),note:str(o.note,2000)} as GitEvidence});
- const changes=arr(x.changes,10000).map(v=>{const o=obj(v),releaseId=str(o.releaseId,100),kind=o.kind;if(kind!=='feature'&&kind!=='fix'&&kind!=='docs')throw Error('変更分類が不正');if(!releases.some(r=>r.id===releaseId))throw Error('変更の版参照が不正');return {id:str(o.id,100),releaseId,at:at(o.at),kind,text:str(o.text,2000)} as ChangeNote});
+ const changes=arr(x.changes,10000).map(v=>{const o=obj(v),releaseId=str(o.releaseId,100),kind=o.kind;if(kind!=='feature'&&kind!=='fix'&&kind!=='docs')throw Error('変更分類が不正');if(!releases.some(r=>r.id===releaseId))throw Error('変更の版参照が不正');const agentId=o.agentId===undefined?undefined:str(o.agentId,100);if(agentId&&!d.operations?.agents.some(a=>a.id===agentId))throw Error('変更担当者参照が不正');const rawComparison=o.comparison===undefined?undefined:obj(o.comparison);const comparison=rawComparison?{before:str(rawComparison.before,4000),after:str(rawComparison.after,4000)}:undefined;return {id:str(o.id,100),releaseId,at:at(o.at),kind,text:str(o.text,2000),...(agentId?{agentId}:{}),...(comparison?{comparison}:{})} as ChangeNote});
  unique(documents.map(x=>x.id));unique(evidence.map(x=>x.id));unique(changes.map(x=>x.id));return {documents,evidence,changes};
 }
 function set(d:Data,g:Governance):Data{return {...d,governance:validateGovernance(g,d)}}
@@ -39,8 +39,8 @@ function edit(d:Data,docId:string,fn:(x:DesignDoc)=>DesignDoc){const g=d.governa
 export function reviseDocument(d:Data,docId:string,title:string,text:string,reason:string){return edit(d,docId,x=>({...x,revisions:[...x.revisions,{id:uid(),at:now(),title,body:text,reason}]}))}
 export function approveDocument(d:Data,docId:string,revisionId:string,by:string,note:string){return edit(d,docId,x=>{const r=x.revisions.at(-1)!;if(r.id!==revisionId||r.approval)throw Error('最新未承認版のみ承認可能');return {...x,revisions:x.revisions.map(v=>v.id===revisionId?{...v,approval:{at:now(),by,note}}:v)}})}
 export function addGitEvidence(d:Data,releaseId:string,kind:GitEvidence['kind'],url:string,note:string){const g=d.governance??emptyGovernance();return set(d,{...g,evidence:[...g.evidence,{id:uid(),releaseId,kind,url,note,at:now()}]})}
-export function addChange(d:Data,releaseId:string,kind:ChangeNote['kind'],text:string){const g=d.governance??emptyGovernance();return set(d,{...g,changes:[...g.changes,{id:uid(),releaseId,kind,text,at:now()}]})}
-export function mergeGovernance(current:Governance|undefined,incoming:Governance|undefined,d:Pick<Data,'projects'|'releases'>){
+export function addChange(d:Data,releaseId:string,kind:ChangeNote['kind'],text:string,details?:Pick<ChangeNote,'agentId'|'comparison'>){const g=d.governance??emptyGovernance();return set(d,{...g,changes:[...g.changes,{...details,id:uid(),releaseId,kind,text,at:now()}]})}
+export function mergeGovernance(current:Governance|undefined,incoming:Governance|undefined,d:Pick<Data,'projects'|'releases'|'operations'>){
  if(!current&&!incoming)return undefined;
  const a=current??emptyGovernance(),b=incoming??emptyGovernance();
  function merge<T extends {id:string}>(x:T[],y:T[]){return mergeRecords(x,y,'公式資料・証拠・変更履歴の競合')}
