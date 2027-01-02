@@ -23,6 +23,7 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm test
       - run: node --test tests/public-ledger.test.mjs
+      - run: node --test tests/live-observation.test.mjs
       - run: node --experimental-strip-types scripts/benchmark.ts
       - run: npm run build
       - run: npx playwright install --with-deps chromium webkit

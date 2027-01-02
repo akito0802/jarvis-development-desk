@@ -1,0 +1,46 @@
+name: Observe public development status
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/live-observation.yml'
+      - 'scripts/observe-live-projects.mjs'
+permissions:
+  contents: write
+concurrency:
+  group: jdd-live-observation
+  cancel-in-progress: false
+jobs:
+  observe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test public observation schema
+        run: node --test tests/live-observation.test.mjs
+      - name: Observe five public repositories
+        run: node scripts/observe-live-projects.mjs "$RUNNER_TEMP/jdd-live.json"
+      - name: Publish observation to dedicated status branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin jdd-live-status >/dev/null; then
+            git fetch origin refs/heads/jdd-live-status
+            git switch --detach FETCH_HEAD
+          else
+            git switch --orphan jdd-live-status
+          fi
+          cp "$RUNNER_TEMP/jdd-live.json" live-status.json
+          git add live-status.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Observe public development status"
+            git push origin HEAD:refs/heads/jdd-live-status
+          fi

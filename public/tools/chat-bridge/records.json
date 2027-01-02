@@ -1,13 +1,13 @@
 {
   "format": "jdd-chat-bridge",
   "version": 1,
-  "revision": 3,
-  "updatedAt": "2026-12-31T05:12:33Z",
+  "revision": 4,
+  "updatedAt": "2027-01-02T05:21:04Z",
   "projects": [
     {
       "id": "jarvis-development-desk",
-      "headSha": "139054ae212461a949c956707f57100f15360171",
-      "observedAt": "2026-12-31T05:12:33Z"
+      "headSha": "cdd5a1bc4c7c68112ef35f79b5d09401e9a4c9bf",
+      "observedAt": "2027-01-02T05:21:04Z"
     },
     {
       "id": "yokosuka-walk",
@@ -129,6 +129,33 @@
       "source": "https://github.com/akito0802/jarvis-development-desk/actions/runs/52896971980",
       "projectId": "jarvis-development-desk",
       "observedAt": "2026-12-31T05:12:33Z"
+    },
+    {
+      "id": "jdd-20270102-affectui-main",
+      "projectId": "jarvis-development-desk",
+      "kind": "change",
+      "state": "code-observed",
+      "summary": "affectUI第1〜10弾main統合・起動障害時の案内・全16管理室の共通デザイン改善",
+      "source": "https://github.com/akito0802/jarvis-development-desk/commit/cdd5a1bc4c7c68112ef35f79b5d09401e9a4c9bf",
+      "observedAt": "2027-01-02T05:21:04Z"
+    },
+    {
+      "id": "jdd-20270102-affectui-ci56",
+      "projectId": "jarvis-development-desk",
+      "kind": "test",
+      "state": "test-pass-reported",
+      "summary": "Pages CI #56：単体222件、公開台帳4件、ブラウザ354件合格。全2950仕様台帳整合性・保存互換性の回帰検証。",
+      "source": "https://github.com/akito0802/jarvis-development-desk/actions/runs/53251140618",
+      "observedAt": "2027-01-02T05:21:04Z"
+    },
+    {
+      "id": "jdd-20270102-affectui-release",
+      "projectId": "jarvis-development-desk",
+      "kind": "release",
+      "state": "deployment-reported",
+      "summary": "Pages CI #56：公開成功、公開URLのChromium・WebKit起動と画面遷移を確認。正式個別受入とは区別。",
+      "source": "https://github.com/akito0802/jarvis-development-desk/actions/runs/53251140618",
+      "observedAt": "2027-01-02T05:21:04Z"
     }
   ]
 }
