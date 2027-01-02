@@ -5,7 +5,7 @@ import type {GitEvidence} from './governance.ts';
 import {taskCounts} from './meeting.ts';
 import {qualityTotals} from './release.ts';
 export type Department={id:string;name:string};
-export type Agent={id:string;departmentId:string;name:string;role:string};
+export type Agent={id:string;departmentId:string;name:string;role:string;supervisorId?:string};
 export type Mission={id:string;projectId:string;agentId:string;title:string;state:'planned'|'active'|'reported';history:{at:string;state:'planned'|'active'|'reported';note:string}[]};
 export type Operations={departments:Department[];agents:Agent[];missions:Mission[]};
 const id=()=>crypto.randomUUID(),now=()=>new Date().toISOString();
@@ -17,8 +17,22 @@ function unique(a:string[]){if(new Set(a).size!==a.length)throw Error('ID重複'
 function state(v:unknown):Mission['state']{if(v!=='planned'&&v!=='active'&&v!=='reported')throw Error('状態が不正');return v}
 export function validateOperations(raw:unknown,d:Pick<Data,'projects'>):Operations{
  const x=obj(raw),departments=arr(x.departments).map(v=>{const a=obj(v);return {id:str(a.id,100),name:str(a.name,120)}});unique(departments.map(x=>x.id));
- const agents=arr(x.agents).map(v=>{const a=obj(v),departmentId=str(a.departmentId,100);if(!departments.some(x=>x.id===departmentId))throw Error('部門参照が不正');return {id:str(a.id,100),departmentId,name:str(a.name,120),role:str(a.role,500)}});unique(agents.map(x=>x.id));
+ const agents=arr(x.agents).map(v=>{const a=obj(v),departmentId=str(a.departmentId,100);if(!departments.some(x=>x.id===departmentId))throw Error('部門参照が不正');return {id:str(a.id,100),departmentId,name:str(a.name,120),role:str(a.role,500),...(a.supervisorId===undefined?{}:{supervisorId:str(a.supervisorId,100)})}});unique(agents.map(x=>x.id));validateCommandChain(agents);
  const missions=arr(x.missions).map(v=>{const a=obj(v),projectId=str(a.projectId,100),agentId=str(a.agentId,100);if(!d.projects.some(p=>p.id===projectId)||!agents.some(x=>x.id===agentId))throw Error('担当者・作品参照が不正');const history=arr(a.history).map(v=>{const h=obj(v),at=str(h.at,40);if(!Number.isFinite(Date.parse(at)))throw Error('日時が不正');return {at,state:state(h.state),note:str(h.note,2000)}});const current=state(a.state);if(!history.length||history[0].state!=='planned'||history.at(-1)?.state!==current)throw Error('履歴が不正');return {id:str(a.id,100),projectId,agentId,title:str(a.title,200),state:current,history}});unique(missions.map(x=>x.id));return {departments,agents,missions};
+}
+/** Explicit reporting links only; never infer authority from department or role. */
+export function validateCommandChain(agents:Agent[]):void{
+ const byId=new Map(agents.map(a=>[a.id,a])),verified=new Set<string>();
+ for(const a of agents){const visited=new Set<string>();let next:Agent|undefined=a;
+  while(next&&!verified.has(next.id)){if(visited.has(next.id))throw Error('指揮系統の循環参照');visited.add(next.id);
+   const parentId:string|undefined=next.supervisorId;if(parentId===undefined)break;next=byId.get(parentId);if(!next)throw Error('指揮担当者の参照が不正');
+  }
+  for(const key of visited)verified.add(key);
+ }
+}
+export function setAgentSupervisor(d:Data,agentId:string,supervisorId:string|undefined):Data{
+ const o=d.operations??emptyOperations();if(!o.agents.some(a=>a.id===agentId))throw Error('担当者なし');
+ return set(d,{...o,agents:o.agents.map(a=>{if(a.id!==agentId)return a;const {supervisorId:old,...base}=a;return supervisorId===undefined?base:{...base,supervisorId}})});
 }
 function set(d:Data,o:Operations):Data{return {...d,operations:validateOperations(o,d)}}
 export function addDepartment(d:Data,name:string){const o=d.operations??emptyOperations();return set(d,{...o,departments:[...o.departments,{id:id(),name}]})}
