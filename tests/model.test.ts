@@ -741,3 +741,16 @@ test('AI explicit command chain round trips, rejects missing/self/cyclic links a
  assert.equal(d.operations!.agents[2].supervisorId,review.id);
  assert.ok(protectedRestoreConflicts(d,cleared).some(x=>x.kind==='agent'&&x.id===builder.id));
 });
+
+import {analyticsRows,analyticsTotals} from '../src/analyticsOverview.ts';
+test('portfolio analytics groups records by project and distinguishes missing hours and latest quality',()=>{
+ const x=evidenceFixture();let d=x.d;d=putProject(d,{...project,id:'archived',name:'Archived',archived:true});d=putProject(d,{...project,id:'empty',name:'Empty'});
+ d=addCase(d,x.rid,'QA','Expected',true,x.taskId);const cid=d.releases![0].cases[0].id;
+ d=addRun(d,x.rid,cid,'fail','First','');d=addRun(d,x.rid,cid,'pass','Retest','');
+ d=addCase(d,x.rid,'Unrun','Expected',true,'');
+ d=addMilestone(d,'test','Compared','2026-12-01',[]);d=addMilestone(d,'test','Missing actual','2026-12-02',[]);
+ d={...d,planning:{...d.planning!,milestones:d.planning!.milestones.map((m,i)=>({...m,work:i===0?{plannedHours:3,actualHours:5,progress:40}:{plannedHours:9}}))}};
+ const before=JSON.stringify(d),rows=analyticsRows(d,'2027-01-02'),row=rows.find(r=>r.id==='test')!,totals=analyticsTotals(rows);
+ assert.equal(rows.length,2);assert.equal(row.tasks.planned,1);assert.deepEqual(row.tests,{pass:1,fail:0,blocked:0,untested:1});assert.equal(row.requiredPending,1);
+ assert.equal(row.work.compared,1);assert.equal(row.work.plannedHours,3);assert.equal(row.work.actualHours,5);assert.equal(row.work.meanProgress,40);assert.equal(row.work.overdue,2);assert.equal(totals.overBudget,1);assert.equal(rows.find(r=>r.id==='empty')!.work.meanProgress,null);assert.equal(JSON.stringify(d),before);
+});
