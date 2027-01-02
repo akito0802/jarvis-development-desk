@@ -1,0 +1,25 @@
+import {test,expect} from '@playwright/test';
+test('portfolio overview uses actual project records, search and empty states',async({page})=>{
+ await page.goto('/');
+ await page.locator('#workspace-navigation').getByRole('button',{name:'プロジェクト',exact:true}).click();
+ await page.getByRole('button',{name:'＋ 新規登録',exact:true}).click();
+ await page.getByLabel('名称（必須）',{exact:true}).fill('Analytics QA');
+ await page.getByLabel('ジャンル（必須・読点で複数指定）',{exact:true}).fill('ゲーム');
+ await page.getByRole('button',{name:'保存する',exact:true}).click();
+ await expect(page.getByText('プロジェクトを保存しました',{exact:true})).toBeVisible();
+ await page.locator('#workspace-navigation').getByRole('button',{name:'分析・報告',exact:true}).click();
+ const view=page.getByRole('region',{name:'開発ポートフォリオ可視化'});
+ await expect(view.getByRole('article',{name:'作品分析 Analytics QA'})).toBeVisible();
+ await expect(view.getByText('比較対象なし（未入力を0時間と扱いません）')).toBeVisible();
+ await expect(view.getByText('対象作品 1 / 1件')).toBeVisible();
+ await view.getByLabel('分析作品検索').fill('nonexistent');
+ await expect(view.getByText('表示対象の作品はありません。')).toBeVisible();
+ await view.getByLabel('分析作品検索').clear();
+ await view.getByLabel('分析作品並べ替え').selectOption('risks');
+ await expect(view.getByRole('article',{name:'作品分析 Analytics QA'})).toBeVisible();
+ await page.setViewportSize({width:390,height:844});
+ const box=await view.boundingBox();expect(box).not.toBeNull();expect(box!.x+box!.width).toBeLessThanOrEqual(391);
+ await page.getByRole('button',{name:'テーマ切替'}).click();await expect(view).toBeVisible();
+ await page.reload();await page.getByRole('button',{name:'管理室メニュー'}).click();await page.locator('#workspace-navigation').getByRole('button',{name:'分析・報告',exact:true}).click();
+ await expect(view.getByRole('article',{name:'作品分析 Analytics QA'})).toBeVisible();
+});
