@@ -1,7 +1,7 @@
 // Derived from affectUI (MIT), Copyright (c) 2026 Florian Höller (adfects).
 // Upstream: https://github.com/flohoeller/affectui/tree/5f44064aa6432b45fbe486bc8f8229504fbeec54
 // License: src/affectui/LICENSE.md. Modified for React 18 and JDD.
-import type { ReactNode } from "react";
+import React, { type ReactNode } from "react";
 
 export type ProgressStep = { id: string; label: string; done: boolean; icon?: ReactNode };
 export function ProgressTracker({title,steps}: {title:string;steps:ProgressStep[]}) {
