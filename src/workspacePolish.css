@@ -1,6 +1,6 @@
 /* Phase 9: shared workspace design tokens; no changes to data or room actions. */
 .app {
- --jdd-radius:14px;--jdd-control-radius:10px;--jdd-space:clamp(12px,1.5vw,20px);
+ --jdd-radius:14px;--jdd-control-radius:9px;--jdd-space:clamp(12px,1.5vw,20px);
  --jdd-shadow:0 2px 8px #0002;--jdd-focus:#a9d4ff;--jdd-hover:color-mix(in srgb,var(--accent) 10%,var(--panel));
  --aui-surface:var(--panel);--aui-ink:var(--fg);--aui-muted:var(--muted);--aui-placeholder:var(--muted);--aui-border:var(--line);--aui-subtle:var(--bg);--aui-primary:var(--accent);--aui-on-primary:var(--buttonText);--aui-success:var(--good);--aui-red:var(--danger);--aui-focus:var(--jdd-focus);
  --aui-radius-lg:var(--jdd-radius);--aui-shadow-card:var(--jdd-shadow);
