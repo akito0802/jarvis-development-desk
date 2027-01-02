@@ -772,6 +772,23 @@ test('portfolio analytics groups records by project and distinguishes missing ho
  assert.equal(row.work.compared,1);assert.equal(row.work.plannedHours,3);assert.equal(row.work.actualHours,5);assert.equal(row.work.meanProgress,40);assert.equal(row.work.overdue,2);assert.equal(totals.overBudget,1);assert.equal(rows.find(r=>r.id==='empty')!.work.meanProgress,null);assert.equal(JSON.stringify(d),before);
 });
 
+import {offerHandoff,answerHandoff,handoffMessage} from '../src/operations.ts';
+test('mission handoff preserves prior assignments, validates responses and changes ownership only on acceptance',()=>{
+ let d=putProject(blank(),project);d=addDepartment(d,'Engineering');const dept=d.operations!.departments[0].id;
+ d=addAgent(d,dept,'Alpha','Build');d=addAgent(d,dept,'Beta','QA');const [a,b]=d.operations!.agents;
+ d=addMission(d,'test',a.id,'Feature');const mid=d.operations!.missions[0].id;
+ const input={toId:b.id,implementation:'Reported build',remaining:'Review',tests:'未確認',next:'Run CI'};
+ const mission=()=>d.operations!.missions[0];const before=JSON.stringify(d);
+ assert.throws(()=>offerHandoff(d,mid,{...input,toId:a.id}));assert.throws(()=>offerHandoff(d,mid,{...input,tests:''}));assert.equal(JSON.stringify(d),before);
+ d=offerHandoff(d,mid,input);let h=mission().handoffs![0];assert.equal(mission().agentId,a.id);assert.throws(()=>offerHandoff(d,mid,input));assert.match(handoffMessage(d,mid,h.id),/未確認/);
+ d=answerHandoff(d,mid,h.id,'returned','Needs evidence');assert.equal(mission().agentId,a.id);
+ d=offerHandoff(d,mid,input);h=mission().handoffs![1];assert.throws(()=>answerHandoff(d,mid,h.id,'accepted',''));
+ d=answerHandoff(d,mid,h.id,'accepted','Confirmed');assert.equal(mission().agentId,b.id);assert.throws(()=>answerHandoff(d,mid,h.id,'accepted','Again'));
+ assert.equal(mission().history.length,1);assert.deepEqual(validateData(JSON.parse(JSON.stringify(d))),d);
+ assert.deepEqual(prepareRestore(d,{...d,operations:undefined}).operations,d.operations);
+ const invalid=JSON.parse(JSON.stringify(d));invalid.operations.missions[0].agentId=a.id;assert.throws(()=>validateData(invalid));
+});
+
 test('change reports preserve old records and validate assigned agents and before-after data',()=>{
  const x=evidenceFixture();let d=x.d;d=addDepartment(d,'Dev');d=addAgent(d,d.operations!.departments[0].id,'Reviewer','QA');const agentId=d.operations!.agents[0].id;
  d=addChange(d,x.rid,'feature','Legacy report');const old=d.governance!.changes[0];
