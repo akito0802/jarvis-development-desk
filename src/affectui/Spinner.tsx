@@ -3,7 +3,7 @@
 // License: src/affectui/LICENSE.md. Modified for React 18 and JDD.
 "use client";
 
-import type { ComponentPropsWithRef } from "react";
+import React, { type ComponentPropsWithRef } from "react";
 
 /*
  * Spinner – a single self-contained file, clean style.
