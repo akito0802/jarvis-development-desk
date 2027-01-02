@@ -1,0 +1,21 @@
+import {test,expect} from '@playwright/test';
+test('change history filters saved reports and compares before/after and two records',async({page})=>{
+ await page.goto('/');
+ const nav=(name:string)=>page.locator('#workspace-navigation').getByRole('button',{name,exact:true}).click();
+ await nav('プロジェクト');await page.getByRole('button',{name:'＋ 新規登録',exact:true}).click();
+ await page.getByLabel('名称（必須）',{exact:true}).fill('Change QA');
+ await page.getByLabel('ジャンル（必須・読点で複数指定）',{exact:true}).fill('ゲーム');
+ await page.getByRole('button',{name:'保存する',exact:true}).click();
+ await expect(page.getByText('プロジェクトを保存しました',{exact:true})).toBeVisible();
+ await nav('開発進捗');await page.getByLabel('対象作品',{exact:true}).selectOption({label:'Change QA'});
+ await page.getByLabel('バージョン名',{exact:true}).fill('v0.1.0');await page.getByRole('button',{name:'バージョンを登録',exact:true}).click();
+ await expect(page.getByText('バージョンを登録しました',{exact:true})).toBeVisible();
+ await nav('AIチーム');await page.getByLabel('部門名',{exact:true}).fill('Dev');await page.getByRole('button',{name:'部門を登録',exact:true}).click();await expect(page.getByText('部門を登録しました',{exact:true})).toBeVisible();
+ await page.getByLabel('担当部門',{exact:true}).selectOption({label:'Dev'});await page.getByLabel('担当者名',{exact:true}).fill('Reviewer');await page.getByLabel('役割',{exact:true}).fill('QA');await page.getByRole('button',{name:'担当者を登録',exact:true}).click();await expect(page.getByText('担当者を登録しました',{exact:true})).toBeVisible();
+ await nav('分析・報告');const panel=page.getByRole('region',{name:'変更履歴・開発実績'});await panel.getByText('変更報告を新規登録',{exact:true}).click();await panel.getByLabel('変更対象版',{exact:true}).selectOption({label:'Change QA / v0.1.0'});
+ await panel.getByLabel('変更報告本文',{exact:true}).fill('Legacy entry');await panel.getByRole('button',{name:'変更報告を登録',exact:true}).click();await expect(panel.locator('.jdd-change-entry')).toHaveCount(1);
+ await panel.getByLabel('変更担当者',{exact:true}).selectOption({label:'Reviewer / QA'});await panel.getByLabel('変更分類',{exact:true}).selectOption('fix');await panel.getByLabel('変更報告本文',{exact:true}).fill('Fix entry');await panel.getByLabel('変更前（任意）',{exact:true}).fill('Old state');await expect(panel.getByRole('button',{name:'変更報告を登録',exact:true})).toBeDisabled();await panel.getByLabel('変更後（任意）',{exact:true}).fill('New state');await panel.getByRole('button',{name:'変更報告を登録',exact:true}).click();
+ const entries=panel.locator('.jdd-change-entry');await expect(entries).toHaveCount(2);const fix=entries.filter({hasText:'Fix entry'});await fix.getByText('変更前後を表示',{exact:true}).click();await expect(fix.getByText('Old state',{exact:true})).toBeVisible();await fix.getByRole('button',{name:'比較Aに設定'}).click();await entries.filter({hasText:'Legacy entry'}).getByRole('button',{name:'比較Bに設定'}).click();await expect(panel.locator('.jdd-change-pair').last()).toContainText('Fix entry');await expect(panel.locator('.jdd-change-pair').last()).toContainText('Legacy entry');
+ await panel.getByLabel('変更履歴の担当者',{exact:true}).selectOption({label:'Reviewer'});await expect(entries).toHaveCount(1);await panel.getByLabel('変更履歴検索',{exact:true}).fill('New state');await expect(entries).toHaveCount(1);await panel.getByLabel('変更履歴検索',{exact:true}).fill('Not found');await expect(entries).toHaveCount(0);
+ await page.reload();await nav('分析・報告');await expect(entries).toHaveCount(2);await page.setViewportSize({width:390,height:844});const box=await panel.boundingBox();expect(box).not.toBeNull();expect(box!.x+box!.width).toBeLessThanOrEqual(391);
+});
